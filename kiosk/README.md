@@ -47,3 +47,7 @@ Home is the default Tours catalog. With an empty cart, Home never displays the i
 
 ## v1.3.3 — Red-eyed tree frog overlay
 Use the approved pixel-art Agalychnis callidryas sprite, extracted from the third design with transparent background. Home stays visible behind a transparent full-screen input layer; no visible start text. The frog hops and rotates across the viewport, then the first tap dismisses the overlay without triggering a control underneath. The existing session-reset and privacy behavior is preserved. Reduced-motion mode slows movement and removes hop scaling. The overlay does not provide comprehensive burn-in protection because the underlying Home stays static.
+
+
+## v1.3.4 — Full service photographs
+Catalog cards use a consistent 16:10 image area with object-fit: contain and a light neutral background. Original portrait and landscape photographs remain fully visible without distortion; blank margins are intentional where aspect ratios differ. Detail galleries and cart thumbnails also use contain, and gallery navigation sits below the image instead of covering it. The decorative Home hero remains unchanged. All existing reservation and session behavior is preserved.
