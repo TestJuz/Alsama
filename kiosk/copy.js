@@ -1,5 +1,6 @@
 import {translateText} from '../src/lib/nativeI18n';
 const dict={
+ touchStart:['Touch to start','Toca para comenzar','Touchez pour commencer'],
 "shuttleTitle":["Where do you want to go?","¿A dónde quieres ir?","Où souhaitez-vous aller ?"],
 "shuttleIntro":["Select a province on the map or search for a destination to see our published shuttle routes.","Selecciona una provincia en el mapa o busca un destino para ver nuestras rutas de shuttle publicadas.","Sélectionnez une province sur la carte ou recherchez une destination pour voir nos navettes."],
 "requestQuote":["Request a transport quote","Solicitar cotización de transporte","Demander un devis de transport"],
