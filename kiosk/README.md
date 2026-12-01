@@ -43,3 +43,7 @@ Tour groups follow the website's shared tourOrigins and getAllTours ordering, fi
 
 ## v1.3.2 — Context-aware inactivity warning
 Home is the default Tours catalog. With an empty cart, Home never displays the inactivity warning: after 180 seconds it quietly resets to the frog screensaver. Other categories/screens or a nonempty cart trigger the warning after 150 seconds, followed by reset at 180 seconds. Activity and navigation refresh the timer; it is suspended during submission and the screensaver. Manual new-session confirmation is unchanged.
+
+
+## v1.3.3 — Red-eyed tree frog overlay
+Use the approved pixel-art Agalychnis callidryas sprite, extracted from the third design with transparent background. Home stays visible behind a transparent full-screen input layer; no visible start text. The frog hops and rotates across the viewport, then the first tap dismisses the overlay without triggering a control underneath. The existing session-reset and privacy behavior is preserved. Reduced-motion mode slows movement and removes hop scaling. The overlay does not provide comprehensive burn-in protection because the underlying Home stays static.
