@@ -55,3 +55,7 @@ Catalog cards use a consistent 16:10 image area with object-fit: contain and a l
 
 ## v1.3.5 — Blurred photo margins
 Catalog, detail gallery and cart share a ServicePhoto component. The original photograph remains fully visible with object-fit: contain; a decorative copy of the same image fills the available background using cover, blur and controlled opacity. No original images are changed. Gallery background follows the current photo. The cart retains its existing responsive thumbnail visibility. Background copies are hidden from assistive technologies; catalog images remain lazily loaded.
+
+
+## v1.3.6 — Five-minute inactivity timeout
+The idle timeout is now five minutes. Home with an empty cart returns silently to the frog overlay; other screens or a nonempty cart show the privacy warning at four minutes and thirty seconds, then reset at five minutes unless activity resumes. Manual reset, startup overlay, and submission protection remain unchanged.

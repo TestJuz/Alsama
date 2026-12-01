@@ -26,6 +26,8 @@ function ServicePhoto({src,alt='',variant='card',lazy=false}){
  </div>
 }
 
+const SESSION_IDLE_MS=5*60*1000;
+const SESSION_WARNING_MS=SESSION_IDLE_MS-30*1000;
 function App(){
  const [saver,setSaver]=useState(true);
  const [tourLimits,setTourLimits]=useState({});
@@ -54,8 +56,8 @@ function App(){
   events.forEach(e=>window.addEventListener(e,touch,{passive:true,capture:true}));
   const timer=setInterval(()=>{
    const elapsed=Date.now()-active.current;
-   if(elapsed>=180000)reset();
-   else if(warnOnIdle&&elapsed>=150000)setIdle(true);
+   if(elapsed>=SESSION_IDLE_MS)reset();
+   else if(warnOnIdle&&elapsed>=SESSION_WARNING_MS)setIdle(true);
    else if(!warnOnIdle)setIdle(false);
   },1000);
   return()=>{clearInterval(timer);events.forEach(e=>window.removeEventListener(e,touch,true))};
