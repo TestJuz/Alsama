@@ -11,3 +11,5 @@
 @keyframes frog-hop{0%,100%{transform:translateY(0) scale(1.10,.91)}43%{transform:translateY(-24px) scale(.95,1.07)}72%{transform:translateY(-3px) scale(1.04,.96)}}
 @keyframes saver-tone{0%{background:#102820}50%{background:#142e25}100%{background:#0e2421}}
 @media(prefers-reduced-motion:reduce){.frog-travel{animation-duration:95s}.frog-hop{animation:none}.frog-saver{animation:none}}
+
+.tour-departure-groups{display:grid;gap:32px}.tour-departure-group{min-width:0}.tour-departure-group+.tour-departure-group{border-top:1px solid #d2dfd4;padding-top:24px}.tour-group-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:6px 0 18px}.tour-group-heading h2{margin:0 0 5px}.tour-group-heading p{color:#526b5f;margin:0;font-size:16px}.tour-group-heading>span{white-space:nowrap;color:#426559;font-weight:700;font-size:14px}.tour-more{display:block;margin:18px auto 0;min-width:240px}

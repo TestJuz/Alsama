@@ -35,3 +35,7 @@ Run node kiosk/prepare-province-map.mjs before Vite dev/build. The pinned geoBou
 
 ## v1.3.0 — Brand and session screensaver
 Original website favicon public/img/tortuga.png is used for the kiosk header and Android launcher (identical Git blob), and the public HTTPS image URL in both HTML emails. Some email clients block remote images, so the text brand and alt label remain. The full-screen frog animation begins on app launch or session reset, follows a changing path across the screen and disappears on the first tap (which is consumed rather than activating controls beneath). It stays hidden during the session and returns after the existing three-minute idle reset or the explicit new-session action. Reduced-motion preferences slow the path and remove bouncing. Motion can help limit static pixel exposure but cannot repair burn-in.
+
+
+## v1.3.1 — Match website tour ordering
+Tour groups follow the website's shared tourOrigins and getAllTours ordering, first San Jose then Jaco. Six cards are initially visible per departure area (matching the website's three main and three preview cards); all six are selectable on the kiosk. View more reveals the next three without reordering. Search and departure filters preserve source order.
