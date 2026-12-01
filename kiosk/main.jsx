@@ -25,6 +25,9 @@ function App(){
  const dismissSaver=()=>{active.current=Date.now();setIdle(false);setSaver(false)};
  const [lang,setLang]=useState('en'),[kind,setKind]=useState('tours'),[group,setGroup]=useState(''),[query,setQuery]=useState(''),[view,setView]=useState('catalog'),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[editId,setEditId]=useState(null),[photo,setPhoto]=useState(0),[lines,setLines]=useState([]),[contact,setContact]=useState(initialContact),[sending,setSending]=useState(false),[error,setError]=useState(''),[deliveryCode,setDeliveryCode]=useState(''),[reference,setReference]=useState(''),[idle,setIdle]=useState(false),[confirmReset,setConfirmReset]=useState(false);
  const active=useRef(Date.now()),main=useRef(null),sessionRef=useRef(null);
+ // The default tour catalog is Home; other tabs and screens are active workflows.
+ const isHome=view==='catalog'&&kind==='tours';
+ const warnOnIdle=!isHome||lines.length>0;
  const t=k=>ui(k,lang),tx=v=>tr(v,lang);
  const items=useMemo(()=>catalog(lang),[lang]);
  const options=useMemo(()=>[...new Set(items.filter(x=>x.kind===kind).map(x=>x.group))],[items,kind]);
@@ -33,10 +36,23 @@ function App(){
  const total=totals(lines,contact.national==='yes');
  const quoteOnlyCart=lines.length>0&&lines.every(l=>l.details.quotation===true);
  const [wasQuote,setWasQuote]=useState(false);
- function go(v){setView(v);setError('');setDeliveryCode('');main.current?.scrollTo(0,0)}
+ function go(v){active.current=Date.now();setIdle(false);setView(v);setError('');setDeliveryCode('');main.current?.scrollTo(0,0)}
  function reset(){setTourLimits({});setSaver(true);setLang('en');setKind('tours');setGroup('');setQuery('');setSelected(null);setDraft(null);setEditId(null);setLines([]);setContact(initialContact());setReference('');setWasQuote(false);sessionRef.current=null;setIdle(false);setConfirmReset(false);active.current=Date.now();go('catalog')}
  useEffect(()=>{document.documentElement.lang=lang},[lang]);
- useEffect(()=>{const touch=()=>{active.current=Date.now();setIdle(false)};const events=['pointerdown','keydown','input'];events.forEach(e=>window.addEventListener(e,touch,{passive:true}));const timer=setInterval(()=>{if(sending||saver)return;const elapsed=Date.now()-active.current;if(elapsed>=180000)reset();else if(elapsed>=150000)setIdle(true)},1000);return()=>{clearInterval(timer);events.forEach(e=>window.removeEventListener(e,touch))}},[sending,saver]);
+ useEffect(()=>{
+  const touch=()=>{active.current=Date.now();setIdle(false)};
+  touch();
+  if(sending||saver)return;
+  const events=['pointerdown','keydown','input','wheel','scroll'];
+  events.forEach(e=>window.addEventListener(e,touch,{passive:true,capture:true}));
+  const timer=setInterval(()=>{
+   const elapsed=Date.now()-active.current;
+   if(elapsed>=180000)reset();
+   else if(warnOnIdle&&elapsed>=150000)setIdle(true);
+   else if(!warnOnIdle)setIdle(false);
+  },1000);
+  return()=>{clearInterval(timer);events.forEach(e=>window.removeEventListener(e,touch,true))};
+ },[sending,saver,warnOnIdle]);
  useEffect(()=>{window.__alsamaBack=()=>{if(sending)return;if(saver){dismissSaver();return;}if(view==='checkout')go('cart');else if(view==='detail'||view==='cart')go('catalog');else if(view==='success')reset();else setConfirmReset(true)};return()=>delete window.__alsamaBack},[view,sending,saver]);
  function choose(k){setTourLimits({});setKind(k);setGroup('');setQuery('');go('catalog')}
  function open(item,line,defaults={}){setSelected(item.id);setDraft(line?{...line.details}:{...defaultDetails(item),...defaults});setEditId(line?.id||null);setPhoto(0);go('detail')}
@@ -65,7 +81,7 @@ function App(){
  {view==='checkout'&&<><button className="back" disabled={sending} onClick={()=>go('cart')}>← {t('back')}</button><h1>{t('contact')}</h1><form className="checkoutLayout" onSubmit={submit}><section className="panel fields"><fieldset disabled={sending} className="wide"><div className="fields">{contactField('name','name','text',{maxLength:120,autoComplete:'off'})}{contactField('email','email','email',{maxLength:160,autoComplete:'off'})}{contactField('phone','phone','tel',{maxLength:40,autoComplete:'off'})}</div>{choices('whatsapp','whatsapp')}{choices('help','help')}{contact.help==='yes'&&contactField('staff','staff','text',{maxLength:120,autoComplete:'off'})}{choices('national','national')}{contact.national==='yes'&&<p className="notice">{t('verifyNational')}</p>}<label className="consent"><input type="checkbox" required checked={contact.consent} onChange={e=>setContact(c=>({...c,consent:e.target.checked}))}/>{t('consent')}</label></fieldset></section><aside className="panel">{summary()}{error&&<p role="alert" className="error">{t(error)}{deliveryCode&&<><br/><small>{t('errorCode')}: {deliveryCode}</small></>}</p>}<button className="primary big" type="submit" disabled={sending||!contact.whatsapp||!contact.help||!contact.national||!contact.consent}>{t(sending?'sending':'send')}</button></aside></form></>}
  {view==='success'&&<section className="success"><div className="checkmark">✓</div><h1>{t('sent')}</h1><p>{t(wasQuote?'quoteSent':'thanks')}</p><p>{t('ref')}: <b>{reference}</b></p><button className="primary big" onClick={reset}>{t('new')}</button></section>}
  </main><footer><span>Alsama Tours · Costa Rica</span><span>{t('notice')}</span></footer>
- {(confirmReset||idle)&&!sending&&<div className="overlay" role="dialog" aria-modal="true"><div className="panel"><h2>{t(confirmReset?'reset':'idle')}</h2><button className="primary big" onClick={confirmReset?reset:()=>{active.current=Date.now();setIdle(false)}}>{t(confirmReset?'new':'stay')}</button>{confirmReset&&<button className="big" onClick={()=>setConfirmReset(false)}>{t('cancel')}</button>}</div></div>}
+ {(confirmReset||(idle&&warnOnIdle))&&!sending&&<div className="overlay" role="dialog" aria-modal="true"><div className="panel"><h2>{t(confirmReset?'reset':'idle')}</h2><button className="primary big" onClick={confirmReset?reset:()=>{active.current=Date.now();setIdle(false)}}>{t(confirmReset?'new':'stay')}</button>{confirmReset&&<button className="big" onClick={()=>setConfirmReset(false)}>{t('cancel')}</button>}</div></div>}
  </div>
 }
 createRoot(document.getElementById('root')).render(<App/>);

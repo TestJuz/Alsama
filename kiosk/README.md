@@ -39,3 +39,7 @@ Original website favicon public/img/tortuga.png is used for the kiosk header and
 
 ## v1.3.1 — Match website tour ordering
 Tour groups follow the website's shared tourOrigins and getAllTours ordering, first San Jose then Jaco. Six cards are initially visible per departure area (matching the website's three main and three preview cards); all six are selectable on the kiosk. View more reveals the next three without reordering. Search and departure filters preserve source order.
+
+
+## v1.3.2 — Context-aware inactivity warning
+Home is the default Tours catalog. With an empty cart, Home never displays the inactivity warning: after 180 seconds it quietly resets to the frog screensaver. Other categories/screens or a nonempty cart trigger the warning after 150 seconds, followed by reset at 180 seconds. Activity and navigation refresh the timer; it is suspended during submission and the screensaver. Manual new-session confirmation is unchanged.
