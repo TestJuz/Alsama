@@ -16,6 +16,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node kiosk/prepare-province-map.mjs
       - run: npx vite build --config kiosk/vite.config.mjs
       - uses: actions/setup-java@v4
         with:

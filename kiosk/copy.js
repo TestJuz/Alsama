@@ -1,5 +1,31 @@
 import {translateText} from '../src/lib/nativeI18n';
 const dict={
+"shuttleTitle":["Where do you want to go?","¿A dónde quieres ir?","Où souhaitez-vous aller ?"],
+"shuttleIntro":["Select a province on the map or search for a destination to see our published shuttle routes.","Selecciona una provincia en el mapa o busca un destino para ver nuestras rutas de shuttle publicadas.","Sélectionnez une province sur la carte ou recherchez une destination pour voir nos navettes."],
+"requestQuote":["Request a transport quote","Solicitar cotización de transporte","Demander un devis de transport"],
+"mapTitle":["Costa Rica shuttle coverage map","Mapa de cobertura de shuttles de Costa Rica","Carte des navettes du Costa Rica"],
+"pacific":["Pacific Ocean","Océano Pacífico","Océan Pacifique"],
+"caribbean":["Caribbean Sea","Mar Caribe","Mer des Caraïbes"],
+"coveredStop":["Listed shuttle stop","Parada de shuttle registrada","Arrêt de navette répertorié"],
+"allProvinces":["All provinces","Todas las provincias","Toutes les provinces"],
+"findDestination":["Find a destination","Buscar destino","Rechercher une destination"],
+"destinationExample":["e.g. Manuel Antonio or hotel name","Ej. Manuel Antonio o nombre del hotel","Ex. Manuel Antonio ou nom de l'hôtel"],
+"pickupExample":["e.g. San José Airport or your hotel","Ej. Aeropuerto de San José o tu hotel","Ex. Aéroport de San José ou votre hôtel"],
+"destinations":["Destinations","Destinos","Destinations"],
+"routeCount":["routes","rutas","itinéraires"],
+"noCoveredStop":["No listed shuttle stops here. Request a quote and our agents will check your options.","No hay paradas registradas aquí. Solicita una cotización y nuestros agentes revisarán tus opciones.","Aucun arrêt répertorié ici. Demandez un devis et notre équipe vérifiera les options."],
+"routesAt":["Routes serving","Rutas que pasan por","Itinéraires desservant"],
+"shuttleRateNote":["Published route prices are estimates. Pickup, drop-off and availability must be confirmed.","Las tarifas publicadas son estimadas. Debemos confirmar recogida, destino y disponibilidad.","Les tarifs publiés sont estimatifs. La prise en charge, la destination et la disponibilité doivent être confirmées."],
+"agentContact":["Our agents will contact you with available options and a personalized quote.","Nuestros agentes te contactarán con las opciones disponibles y una cotización personalizada.","Nos agents vous contacteront avec les options disponibles et un devis personnalisé."],
+"privateTitle":["Private transportation","Transporte privado","Transport privé"],
+"privateIntro":["Tell us where to pick you up and where you want to go, even if the destination is not listed.","Indícanos dónde recogerte y a dónde quieres ir, aunque el destino no esté en el catálogo.","Indiquez le lieu de prise en charge et votre destination, même si elle ne figure pas au catalogue."],
+"tripInfo":["Your trip details","Datos de tu traslado","Détails de votre trajet"],
+"agentQuote":["An agent prepares your quote","Un agente prepara tu cotización","Un agent prépare votre devis"],
+"quoteOnly":["No payment or fixed price at this stage.","Sin cobro ni precio fijo en esta etapa.","Aucun paiement ni tarif fixe à cette étape."],
+"quoteSent":["Our agents will contact you with a personalized transport quote.","Nuestros agentes te contactarán con una cotización personalizada de transporte.","Nos agents vous contacteront avec un devis de transport personnalisé."],
+"quoteReview":["Review and send quote request","Revisar y enviar solicitud de cotización","Vérifier et envoyer la demande de devis"],
+"Shared shuttle quotation":["Shared shuttle quotation","Cotización de shuttle compartido","Devis de navette partagée"],
+"Private transport quotation":["Private transport quotation","Cotización de transporte privado","Devis de transport privé"],
 welcome:['Discover Costa Rica','Descubre Costa Rica','Découvrez le Costa Rica'],
 intro:['Choose your next adventure. Reserve in a few simple steps.','Elige tu próxima aventura. Reserva en pocos pasos.','Choisissez votre prochaine aventure. Réservez en quelques étapes.'],
 tours:['Tours & experiences','Tours y experiencias','Excursions et expériences'],
@@ -28,4 +54,4 @@ ref:['Request reference','Referencia de solicitud','Référence de la demande'],
 optional:['Optional','Opcional','Facultatif'],steps:['1. Explore   •   2. Select   •   3. Reserve','1. Explora   •   2. Selecciona   •   3. Reserva','1. Explorez   •   2. Choisissez   •   3. Réservez']
 };
 export const ui=(key,lang)=>dict[key]?.[['en','es','fr'].indexOf(lang)]??key;
-export const tr=(value,lang)=>translateText(value,lang);
+export const tr=(value,lang)=>dict[value]?.[['en','es','fr'].indexOf(lang)]??translateText(value,lang);

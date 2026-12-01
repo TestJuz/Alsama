@@ -15,13 +15,15 @@ export function catalog(lang){
  const hotels=hotelZones.flatMap(z=>z.hotels.map((r,i)=>({id:'hotel-'+z.id+'-'+i,kind:'hotels',title:r.hotel,description:r.description,image:r.image,group:z.name,source:r})));
  const cars=rentACarRates.diario.map((r,i)=>({id:'car-'+i,kind:'cars',title:r.modelo,description:r.transmision||'',image:asset('img/Rent-a-car/'+carFiles[i]),group:r.categoria,price:r.seguro_basico,source:r}));
  const promos=limitedPromotions.filter(p=>isPromotionActive(p)).map(p=>{const c=getPromotionCopy(p,lang);return {id:'promotion-'+p.id,kind:'promotion',title:c.title,description:c.intro,image:asset(p.image),group:'Promotion',source:p,copy:c}});
- return [...tours,...shuttles,...transfers,...hotels,...cars,...promos];
+ const quotes=[{id:'shuttle-quote',kind:'shuttles',title:'Shared shuttle quotation',description:'',image:bg,group:'',source:{},quoteOnly:true},{id:'private-quote',kind:'private',title:'Private transport quotation',description:'',image:bg,group:'',source:{},quoteOnly:true}];
+ return [...tours,...shuttles,...transfers,...hotels,...cars,...promos,...quotes];
 }
 export const minDate=kind=>['private','shuttles'].includes(kind)?getTodayDateInputValue():getOneBusinessDayAdvanceDateInputValue();
 export function nextDay(value){const d=new Date(value+'T12:00:00');d.setDate(d.getDate()+1);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export function defaultDetails(item){const date=minDate(item.kind);return {date,end:nextDay(date),adults:1,children:0,pickup:'',dropoff:'',time:'09:00',room:item.source.habitaciones?.[0]?.tipo||'',coverage:'seguro_basico',note:''}}
 export function nights(a,b){return (Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000}
 export function linePrice(item,d){
+ if(item.quoteOnly)return null;
  const n=Number(d.adults)+Number(d.children);
  switch(item.kind){
  case 'tours':case 'shuttles':return Number.isFinite(item.price)?item.price*n:null;
