@@ -63,3 +63,7 @@ The idle timeout is now five minutes. Home with an empty cart returns silently t
 
 ## v1.3.7 — Wake on touch and swipe
 The frog now disappears immediately on primary pointer contact, rather than waiting for a click. The overlay captures and consumes the wake-up gesture until release or cancellation, preventing accidental activation of underlying buttons. Touch-action is disabled only on the temporary overlay. Wheel input and keyboard activation also dismiss it. Subsequent gestures scroll and interact normally. Five-minute idle reset is unchanged.
+
+
+## v1.3.8 — Optional Android Home app
+MainActivity declares a separate MAIN/HOME/DEFAULT intent filter while retaining its normal LAUNCHER entry and package identity. An administrator can select Alsama Tours under Android Settings > Apps > Default apps > Home app. Android normally launches the selected Home after boot/unlock; OEM restrictions may vary. No forced default, boot receiver, device-owner enrollment or kiosk policy change. Before enabling native kiosk mode, verify reboot behavior and the administrator's ability to reach Settings and restore Quickstep. Debug signing caveat remains.
