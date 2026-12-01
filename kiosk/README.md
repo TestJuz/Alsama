@@ -51,3 +51,7 @@ Use the approved pixel-art Agalychnis callidryas sprite, extracted from the thir
 
 ## v1.3.4 — Full service photographs
 Catalog cards use a consistent 16:10 image area with object-fit: contain and a light neutral background. Original portrait and landscape photographs remain fully visible without distortion; blank margins are intentional where aspect ratios differ. Detail galleries and cart thumbnails also use contain, and gallery navigation sits below the image instead of covering it. The decorative Home hero remains unchanged. All existing reservation and session behavior is preserved.
+
+
+## v1.3.5 — Blurred photo margins
+Catalog, detail gallery and cart share a ServicePhoto component. The original photograph remains fully visible with object-fit: contain; a decorative copy of the same image fills the available background using cover, blur and controlled opacity. No original images are changed. Gallery background follows the current photo. The cart retains its existing responsive thumbnail visibility. Background copies are hidden from assistive technologies; catalog images remain lazily loaded.
