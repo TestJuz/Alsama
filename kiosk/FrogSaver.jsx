@@ -37,7 +37,20 @@ export function FrogSaver({label,onDismiss}){
   frame=requestAnimationFrame(tick);
   return()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize)};
  },[]);
- return <button ref={overlay} type="button" className="frog-saver" onClick={onDismiss} aria-label={label}>
+ // Hide immediately on contact, but keep the input shield until the gesture ends.
+ // This prevents a wake-up swipe or tap from activating a tour or reservation underneath.
+ function wakeStart(e){
+  if(!e.isPrimary)return;
+  e.preventDefault();
+  if(sprite.current)sprite.current.style.visibility='hidden';
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+ }
+ function wakeEnd(e){
+  if(!e.isPrimary)return;
+  e.preventDefault();
+  onDismiss();
+ }
+ return <button ref={overlay} type="button" className="frog-saver" onPointerDown={wakeStart} onPointerUp={wakeEnd} onPointerCancel={wakeEnd} onClick={onDismiss} onWheel={onDismiss} aria-label={label}>
   <img ref={sprite} src={frogSprite} className="frog-sprite" alt="" aria-hidden="true" draggable={false}/>
  </button>
 }

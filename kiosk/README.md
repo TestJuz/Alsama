@@ -59,3 +59,7 @@ Catalog, detail gallery and cart share a ServicePhoto component. The original ph
 
 ## v1.3.6 — Five-minute inactivity timeout
 The idle timeout is now five minutes. Home with an empty cart returns silently to the frog overlay; other screens or a nonempty cart show the privacy warning at four minutes and thirty seconds, then reset at five minutes unless activity resumes. Manual reset, startup overlay, and submission protection remain unchanged.
+
+
+## v1.3.7 — Wake on touch and swipe
+The frog now disappears immediately on primary pointer contact, rather than waiting for a click. The overlay captures and consumes the wake-up gesture until release or cancellation, preventing accidental activation of underlying buttons. Touch-action is disabled only on the temporary overlay. Wheel input and keyboard activation also dismiss it. Subsequent gestures scroll and interact normally. Five-minute idle reset is unchanged.
