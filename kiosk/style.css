@@ -19,3 +19,5 @@
 .service-photo::after{content:"";position:absolute;inset:0;background:rgba(243,246,242,.10);pointer-events:none;z-index:1}
 .service-photo-main{object-fit:contain;z-index:2}
 @media(max-width:1050px){.cartLine .service-photo--cart{display:none}}
+
+.price-offline{background:#fff4dc;color:#624514;padding:8px 18px;font-size:14px;text-align:center;flex-shrink:0}

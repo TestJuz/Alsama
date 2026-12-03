@@ -67,3 +67,7 @@ The frog now disappears immediately on primary pointer contact, rather than wait
 
 ## v1.3.8 — Optional Android Home app
 MainActivity declares a separate MAIN/HOME/DEFAULT intent filter while retaining its normal LAUNCHER entry and package identity. An administrator can select Alsama Tours under Android Settings > Apps > Default apps > Home app. Android normally launches the selected Home after boot/unlock; OEM restrictions may vary. No forced default, boot receiver, device-owner enrollment or kiosk policy change. Before enabling native kiosk mode, verify reboot behavior and the administrator's ability to reach Settings and restore Quickstep. Debug signing caveat remains.
+
+
+## v1.4.0 — Shared Cloudflare price database
+See ../backend/prices/README.md. Fetches validated prices at app startup and every session reset; original rates remain as explicitly labeled fallback. WebView permits only the exact public price GET endpoint in addition to local assets. No customer data is shared with the price endpoint. The existing fee and discount calculations remain unchanged.
