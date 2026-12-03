@@ -1,5 +1,7 @@
 import { Mail, Pencil, Phone, Send, ShoppingCart, Trash2, User, X } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { useLanguage } from "../context/LanguageContext";
+import { buildWebRequest, sendWebRequest } from "../lib/webReservations";
 import { useCart } from "../context/CartContext";
 import {
   getOneBusinessDayAdvanceDateInputValue,
@@ -14,8 +16,6 @@ import { buildTourMeta, getTourBookingTotal } from "../lib/tourBooking";
 import { getRentalRateBreakdown } from "../lib/rentacarRates";
 
 const CONTACT_EMAIL = "info@alsamatourscr.com";
-const CONTACT_ENDPOINT = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
-const SERVICE_REQUEST_SUBJECT = "Service Request from Website";
 const coverageOptions = [
   { value: "seguro_basico", label: "Basic insurance" },
   { value: "full_cover", label: "Full cover" }
@@ -177,6 +177,8 @@ function hasHotelDateBeforeMinimum(checkIn, checkOut, minimumDate) {
 }
 
 export function CartWidget() {
+  const {language,t}=useLanguage();
+  const reservationRef=useRef(null);
   const { items, count, removeItem, updateItem, clearCart } = useCart();
   const [open, setOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -230,35 +232,8 @@ export function CartWidget() {
     setRequestHint("Sending your service request...");
 
     try {
-      const response = await fetch(CONTACT_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
-        body: JSON.stringify({
-          full_name: fullName,
-          email,
-          phone,
-          whatsapp_on_this_number: hasWhatsApp === "yes" ? "Yes" : "No",
-          national_discount: hasNationalDiscountEligibleItems ? "10% for Costa Rican nationals" : "Not applicable",
-          costa_rican_national: isCostaRicanNational === "yes" ? "Yes" : "No",
-          cedula: isCostaRicanNational === "yes" ? nationalCedula : "Not provided",
-          subtotal: formatCartTotal(requestTotals.subtotal, requestTotals.hasPricedItems),
-          national_discount_amount: formatCartTotal(requestTotals.nationalDiscount, requestTotals.hasPricedItems),
-          taxes_and_platform_15_5_percent: formatCartTotal(requestTotals.taxesAndPlatform, requestTotals.hasPricedItems),
-          final_total: formatCartTotal(requestTotals.total, requestTotals.hasPricedItems),
-          selected_items: formatCartItems(items, isCostaRicanNational === "yes"),
-          _replyto: email,
-          _subject: SERVICE_REQUEST_SUBJECT,
-          _template: "table",
-          _captcha: "false"
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Cart request submission failed");
-      }
+      if(data.get('consent')!=='on')throw Error('Consent required');
+      await sendWebRequest(buildWebRequest({items,name:fullName,email,phone,whatsapp:hasWhatsApp,national:isCostaRicanNational,language}),reservationRef);
 
       setRequestHint("Thanks. Your service request was sent to Alsama Tours.");
       form.reset();
@@ -567,6 +542,7 @@ export function CartWidget() {
               </button>
             </div>
 
+            <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" name="consent" required/>{t("I agree that Alsama Tours may process my contact details to respond to this request.")}</label>
             <input type="text" name="_honey" tabIndex={-1} autoComplete="off" className="sr-only" aria-hidden="true" />
 
             <div className="cart-request__fields">

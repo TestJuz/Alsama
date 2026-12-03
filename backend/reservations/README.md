@@ -1,0 +1,2 @@
+# Web reservation intake
+Web cart and contact form use the existing reservation API and Resend templates. References WEB-* distinguish website from legacy KIOSK-*; no kiosk reception fields are collected for web. Optional service date for undated inquiries, client estimates remain unverified; national ID is not persisted. Public intake keeps existing idempotency, source rate limit and email outbox caps. General inquiries are stored as inquiry items; messages visible only to staff. Explicit consent required.

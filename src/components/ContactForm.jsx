@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { buildWebRequest, sendWebRequest } from "../lib/webReservations";
 import { useNavigate } from "react-router-dom";
 import { Mail, MessageSquareText, Phone, Send, User } from "lucide-react";
 import { useCart } from "../context/CartContext";
@@ -6,7 +7,6 @@ import { useLanguage } from "../context/LanguageContext";
 import { businessContact, routes } from "../lib/site";
 
 const CONTACT_EMAIL = "info@alsamatourscr.com";
-const CONTACT_ENDPOINT = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 function formatCartItems(items) {
   if (!items.length) return "No selected items.";
 
@@ -23,7 +23,8 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
   const [isSending, setIsSending] = useState(false);
   const navigate = useNavigate();
   const { items, count, clearCart } = useCart();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const reservationRef=useRef(null);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -44,29 +45,8 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
     setHint("Sending your request...");
 
     try {
-      const response = await fetch(CONTACT_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
-        body: JSON.stringify({
-          name,
-          email,
-          phone,
-          whatsapp_on_this_number: hasWhatsApp === "yes" ? "Yes" : "No",
-          message,
-          selected_items: selectedItems,
-          _replyto: email,
-          _subject: `New Alsama Tours request from ${name || "website"}`,
-          _template: "table",
-          _captcha: "false"
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Form submission failed");
-      }
+      if(data.get('consent')!=='on')throw Error('Consent required');
+      await sendWebRequest(buildWebRequest({items,name,email,phone,whatsapp:hasWhatsApp,language,message}),reservationRef);
 
       setHint("Thanks. Your request was sent to Alsama Tours.");
       form.reset();
@@ -179,6 +159,7 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
             </div>
           ) : null}
 
+          <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" name="consent" required/>{t("I agree that Alsama Tours may process my contact details to respond to this request.")}</label>
           <button className="btn btn--primary form__submit" type="submit" disabled={isSending}>
             {isSending ? t("Sending...") : t(buttonLabel)}
             <Send size={17} aria-hidden="true" />
