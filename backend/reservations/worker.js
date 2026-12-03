@@ -77,7 +77,7 @@ async function sendNotice(env,row,audience){
  if(!job)return 'limited';
  if(job.status==='accepted')return 'accepted';
  if(job.status==='failed'||job.attempts>=3)return 'failed';
- const claim=await env.DB.prepare("UPDATE reservation_email_outbox SET status='sending',attempts=attempts+1,lease_until=datetime('now','+2 minutes') WHERE reference=? AND audience=? AND status IN ('pending','retry','sending') AND (lease_until IS NULL OR lease_until<datetime('now')) AND created_at>=datetime('now','-23 hours') AND attempts<3").bind(row.reference,audience).run();
+ const claim=await env.DB.prepare("UPDATE reservation_email_outbox SET status='sending',attempts=attempts+1,lease_until=datetime('now','+2 minutes') WHERE reference=? AND audience=? AND status IN ('pending','retry','sending') AND (lease_until IS NULL OR lease_until<datetime('now')) AND created_at>=datetime('now','-23 hours') AND attempts<3 AND EXISTS(SELECT 1 FROM reservations r WHERE r.reference=reservation_email_outbox.reference AND r.deleted_at IS NULL)").bind(row.reference,audience).run();
  if(!claim.meta.changes)return 'pending';
  const items=JSON.parse(row.items_json),estimate=JSON.parse(row.estimate_json);
  const body=makeMail(row,items,estimate,audience);
@@ -92,7 +92,7 @@ async function sendNotice(env,row,audience){
 }
 async function notify(env,ref){
  if(!env.RESEND_API_KEY){await env.DB.prepare("UPDATE reservations SET notification_status='not_configured' WHERE reference=? AND notification_status IN ('pending','not_configured')").bind(ref).run();return}
- const row=await env.DB.prepare('SELECT * FROM reservations WHERE reference=?').bind(ref).first();if(!row)return;
+ const row=await env.DB.prepare('SELECT * FROM reservations WHERE reference=? AND deleted_at IS NULL').bind(ref).first();if(!row)return;
  const staff=await sendNotice(env,row,'staff');
  // Customer receipts use escaped, restricted display fields and fixed contact links.
  const customer=await sendNotice(env,row,'customer');
@@ -173,7 +173,8 @@ export class CrmMailer extends WorkerEntrypoint {
   if(!env.RESEND_API_KEY)return {ok:false,status:503,error:'Servicio de correo no configurado'};
   if(!p||typeof p.actor!=='string'||!p.actor||p.confirm!==true||!/^(KIOSK|WEB|CRM)-[A-F0-9-]{12}$/.test(p.reference||'')||!Number.isSafeInteger(p.version)||typeof p.paid!=='boolean')return {ok:false,status:400,error:'Solicitud inválida'};
   const row=await env.DB.prepare('SELECT * FROM reservations WHERE reference=?').bind(p.reference).first();
-  if(!row)return {ok:false,status:404,error:'Reserva inexistente'};
+  if(!row||row.deleted_at)return {ok:false,status:404,error:'Reserva inexistente o eliminada'};
+  row.language=p.language==='es'?'es':'en';
   const paid=row.payment_status==='paid',cancelled=row.status==='cancelled'||['cancelled_provider','cancelled_customer','cancelled_alsama'].includes(row.payment_status);
   if(cancelled||paid!==p.paid||row.payment_version!==p.version)return {ok:false,status:409,error:'El estado de la reserva cambió o está cancelada. Recarga la página.'};
   const recipient=String(row.email||'').toLowerCase();
@@ -189,7 +190,7 @@ export class CrmMailer extends WorkerEntrypoint {
   const job=await env.DB.prepare('SELECT status,attempts FROM crm_reservation_mail WHERE id=?').bind(key).first();
   if(!job)return {ok:false,status:429,error:'Límite diario de correos alcanzado'};
   if(job.status==='accepted')return {ok:true,duplicate:true,kind};
-  const claim=await env.DB.prepare("UPDATE crm_reservation_mail SET status='sending',attempts=attempts+1,lease_until=datetime('now','+2 minutes'),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('pending','retry','sending') AND attempts<3 AND created_at>=datetime('now','-23 hours') AND (lease_until IS NULL OR lease_until<datetime('now'))").bind(key).run();
+  const claim=await env.DB.prepare("UPDATE crm_reservation_mail SET status='sending',attempts=attempts+1,lease_until=datetime('now','+2 minutes'),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('pending','retry','sending') AND attempts<3 AND created_at>=datetime('now','-23 hours') AND (lease_until IS NULL OR lease_until<datetime('now')) AND EXISTS(SELECT 1 FROM reservations r WHERE r.reference=crm_reservation_mail.reference AND r.deleted_at IS NULL)").bind(key).run();
   if(!claim.meta.changes)return {ok:false,status:409,error:'El correo ya está en proceso o agotó sus reintentos'};
   let status='retry',providerId=null,error='network';
   try{
@@ -201,11 +202,11 @@ export class CrmMailer extends WorkerEntrypoint {
   if(status!=='accepted'){await env.DB.prepare('UPDATE crm_reservation_mail SET status=?,provider_id=?,last_error=?,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(status,providerId,error,key).run();return {ok:false,status:502,error:'No se confirmó el envío. Reintenta con el mismo enlace y verifica el historial.'}}
   const statements=[env.DB.prepare("UPDATE crm_reservation_mail SET status='accepted',provider_id=?,last_error=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(providerId,key)];
   if(paid&&!automaticReceipt){
-   statements.push(env.DB.prepare("INSERT INTO crm_status_audit(reference,actor,previous_status,next_status) SELECT reference,?,status,'confirmed' FROM reservations WHERE reference=? AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(p.actor,row.reference,row.payment_version));
-   statements.push(env.DB.prepare("UPDATE reservations SET status='confirmed' WHERE reference=? AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(row.reference,row.payment_version));
+   statements.push(env.DB.prepare("INSERT INTO crm_status_audit(reference,actor,previous_status,next_status) SELECT reference,?,status,'confirmed' FROM reservations WHERE reference=? AND deleted_at IS NULL AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(p.actor,row.reference,row.payment_version));
+   statements.push(env.DB.prepare("UPDATE reservations SET status='confirmed' WHERE reference=? AND deleted_at IS NULL AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(row.reference,row.payment_version));
   }else if(!paid){
-   statements.push(env.DB.prepare("INSERT INTO crm_payment_audit(reference,actor,previous_method,next_method,previous_status,next_status) SELECT reference,?,payment_method,'payment_link',payment_status,'link_sent' FROM reservations WHERE reference=? AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(p.actor,row.reference,row.payment_version));
-   statements.push(env.DB.prepare("UPDATE reservations SET payment_status='link_sent',payment_method='payment_link',payment_version=payment_version+1 WHERE reference=? AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(row.reference,row.payment_version));
+   statements.push(env.DB.prepare("INSERT INTO crm_payment_audit(reference,actor,previous_method,next_method,previous_status,next_status) SELECT reference,?,payment_method,'payment_link',payment_status,'link_sent' FROM reservations WHERE reference=? AND deleted_at IS NULL AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(p.actor,row.reference,row.payment_version));
+   statements.push(env.DB.prepare("UPDATE reservations SET payment_status='link_sent',payment_method='payment_link',payment_version=payment_version+1 WHERE reference=? AND deleted_at IS NULL AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(row.reference,row.payment_version));
   }
   await env.DB.batch(statements);
   const after=await env.DB.prepare('SELECT status,payment_status FROM reservations WHERE reference=?').bind(row.reference).first();

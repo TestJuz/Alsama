@@ -12,7 +12,7 @@ export function buildWebRequest({items=[],name,email,phone,whatsapp,national='no
  const subtotal=selected.reduce((s,i)=>s+(i.estimated_usd??0),0),discount=national==='yes'?subtotal*.1:0,fees=(subtotal-discount)*.155;
  const hasPrice=selected.some(i=>i.estimated_usd!==null);
  const formatted=n=>hasPrice?money(n):'Price on request';
- return {language:['en','es','fr'].includes(language)?language:'en',full_name:name,email,phone,whatsapp_on_this_number:whatsapp,reception_assisted:'no',receptionist_name:'',costa_rican_national:national,subtotal:formatted(subtotal),national_discount_amount:formatted(discount),taxes_and_platform_15_5_percent:formatted(fees),estimated_total:formatted(subtotal-discount+fees),pending_prices:selected.some(i=>i.estimated_usd===null)?'Yes':'No',selected_items:selected.map(i=>JSON.stringify(i)).join('\n'),consent:'Yes'};
+ return {language:language==='es'?'es':'en',full_name:name,email,phone,whatsapp_on_this_number:whatsapp,reception_assisted:'no',receptionist_name:'',costa_rican_national:national,subtotal:formatted(subtotal),national_discount_amount:formatted(discount),taxes_and_platform_15_5_percent:formatted(fees),estimated_total:formatted(subtotal-discount+fees),pending_prices:selected.some(i=>i.estimated_usd===null)?'Yes':'No',selected_items:selected.map(i=>JSON.stringify(i)).join('\n'),consent:'Yes'};
 }
 export async function sendWebRequest(payload,ref){
  const fingerprint=JSON.stringify(payload);

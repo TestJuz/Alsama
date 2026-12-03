@@ -33,7 +33,7 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
 
     try {
       if(data.get('consent')!=='on')throw Error('Consent required');
-      const receipt = await sendWebRequest(buildWebRequest({items,name,email,phone,whatsapp:hasWhatsApp,language,message}),reservationRef);
+      const receipt = await sendWebRequest(buildWebRequest({items,name,email,phone,whatsapp:hasWhatsApp,language:data.get('email_language')==='es'?'es':'en',message}),reservationRef);
 
       setHint("Thanks. Your request was sent to Alsama Tours.");
       form.reset();
@@ -146,6 +146,7 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
             </div>
           ) : null}
 
+          <label className="form__field"><span>{language === "es" ? "Idioma del correo de reserva" : "Booking email language"}</span><select name="email_language" defaultValue="en"><option value="en">English</option><option value="es">Español</option></select></label>
           <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" name="consent" required/>{t("I agree that Alsama Tours may process my contact details to respond to this request.")}</label>
           <button className="btn btn--primary form__submit" type="submit" disabled={isSending}>
             {isSending ? t("Sending...") : t(buttonLabel)}

@@ -45,7 +45,7 @@ export function reminderMail(row, day) {
 
 const candidatesSql = `WITH eligible AS (
   SELECT reference,email,language,items_json FROM reservations
-  WHERE status='confirmed' AND payment_status='paid'
+  WHERE deleted_at IS NULL AND status='confirmed' AND payment_status='paid'
 ), objects AS (
   SELECT r.reference,CASE WHEN j.type='object' THEN j.value ELSE '{}' END AS item
   FROM eligible r, json_each(CASE WHEN json_valid(r.items_json) THEN
@@ -90,7 +90,7 @@ async function sendOne(env, row, now, fetcher) {
     SET status='sending',attempts=attempts+1,lease_until_epoch=?,payload_hash=?,due_epoch=? WHERE reference=? AND service_day=?
       AND (payload_hash=? OR (status='pending' AND attempts=0)) AND status IN ('pending','retry','sending')
       AND attempts<3 AND next_attempt_epoch<=? AND COALESCE(lease_until_epoch,0)<=?
-      AND EXISTS (SELECT 1 FROM reservations r WHERE r.reference=? AND r.status='confirmed' AND r.payment_status='paid'
+      AND EXISTS (SELECT 1 FROM reservations r WHERE r.reference=? AND r.deleted_at IS NULL AND r.status='confirmed' AND r.payment_status='paid'
         AND lower(trim(r.email))=? AND r.items_json=? AND r.language IS ?)
     RETURNING attempts,lease_until_epoch`).bind(now+120,hash,row.due_epoch,row.reference,row.service_day,hash,now,now,row.reference,recipient,row.items_json,row.language).first();
   if (!claim) return;

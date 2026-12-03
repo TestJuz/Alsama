@@ -236,7 +236,7 @@ export function CartWidget() {
 
     try {
       if(data.get('consent')!=='on')throw Error('Consent required');
-      const receipt = await sendWebRequest(buildWebRequest({items,name:fullName,email,phone,whatsapp:hasWhatsApp,national:isCostaRicanNational,language}),reservationRef);
+      const receipt = await sendWebRequest(buildWebRequest({items,name:fullName,email,phone,whatsapp:hasWhatsApp,national:isCostaRicanNational,language:data.get('email_language')==='es'?'es':'en'}),reservationRef);
 
       form.reset();
       setRequestNational("no");
@@ -543,6 +543,7 @@ export function CartWidget() {
               </button>
             </div>
 
+            <label className="form__field"><span>{language === "es" ? "Idioma del correo de reserva" : "Booking email language"}</span><select name="email_language" defaultValue="en"><option value="en">English</option><option value="es">Español</option></select></label>
             <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" name="consent" required/>{t("I agree that Alsama Tours may process my contact details to respond to this request.")}</label>
             <input type="text" name="_honey" tabIndex={-1} autoComplete="off" className="sr-only" aria-hidden="true" />
 
