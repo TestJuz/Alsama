@@ -1,4 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { sendDueTourReminders } from "./tour-reminders.js";
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),b=>b.toString(16).padStart(2,'0')).join('');
 const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -97,7 +98,9 @@ async function notify(env,ref){
  const customer=await sendNotice(env,row,'customer');
  await env.DB.prepare('UPDATE reservations SET notification_status=? WHERE reference=?').bind(staff==='accepted'&&customer==='accepted'?'accepted':staff==='accepted'||customer==='accepted'?'partial':staff==='limited'||customer==='limited'?'limited':'pending',ref).run();
 }
-export default {async fetch(req,env,ctx){
+export default {scheduled(controller,env,ctx){
+ if(controller.cron==='*/15 * * * *')ctx.waitUntil(sendDueTourReminders(env,controller.scheduledTime));
+},async fetch(req,env,ctx){
  const path=new URL(req.url).pathname;
  if(req.method==='OPTIONS')return response({});
  if(path==='/health'&&req.method==='GET'){try{await env.DB.prepare('SELECT 1').first();return response({ok:true,service:'alsama-reservations'})}catch{return response({ok:false},503)}}
@@ -151,6 +154,19 @@ function crmEmail(row,items,estimate,paid,link){
  const text=[title,intro,...rows.map(([k,v])=>k+': '+v),'',t.services,...details.flatMap(i=>[i.title+' · '+i.category,...i.fields.map(([k,v])=>k+': '+v),t.price+': '+i.amount,'']),...totals.map(([k,v])=>k+': '+v),...(!paid?[t.button+': '+link]:[]),t.contact,'info@alsamatourscr.com','+506 6167 2539'].join('\n');
  return {subject:title+' | '+row.reference,html,text,reply_to:STAFF};
 }
+function recordedPaymentEmail(row){
+ let [title,intro,ref,help]=({
+  es:['Pago recibido','Hemos registrado el pago de tu reserva con Alsama Tours. Este comprobante no confirma por sí solo la disponibilidad de los servicios.','Referencia','¿Necesitas ayuda?'],
+  en:['Payment received','We have recorded payment for your Alsama Tours reservation. This receipt does not itself confirm service availability.','Reference','Need help?'],
+  fr:['Paiement reçu','Nous avons enregistré le paiement de votre réservation Alsama Tours. Ce reçu ne confirme pas à lui seul la disponibilité des services.','Référence','Besoin d’aide ?']
+ })[row.language]||['Payment received','We have recorded payment for your Alsama Tours reservation. This receipt does not itself confirm service availability.','Reference','Need help?'];
+ if(['confirmed','completed'].includes(row.status)){
+  const confirmed={es:'Tu reserva ya está confirmada.',en:'Your booking is already confirmed.',fr:'Votre réservation est déjà confirmée.'};
+  intro=intro.split('. ')[0]+'. '+(confirmed[row.language]||confirmed.en);
+ }
+ const contact=help+' '+STAFF;
+ return {subject:title+' | '+row.reference,text:[title,intro,ref+': '+row.reference,contact].join('\n'),html:'<h1>'+esc(title)+'</h1><p>'+esc(intro)+'</p><p>'+esc(ref)+': '+esc(row.reference)+'</p><p>'+esc(contact)+'</p>',reply_to:STAFF};
+}
 export class CrmMailer extends WorkerEntrypoint {
  async sendReservation(p){
   const env=this.env;
@@ -164,9 +180,11 @@ export class CrmMailer extends WorkerEntrypoint {
   if(!/^[^\s@]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(recipient))return {ok:false,status:400,error:'El correo del cliente no es válido'};
   const link=paid?'':safePaymentLink(p.link);
   if(!paid&&!link)return {ok:false,status:400,error:'Pega un enlace HTTPS de pago válido'};
-  let items,estimate;try{items=JSON.parse(row.items_json);estimate=JSON.parse(row.estimate_json)}catch{return {ok:false,status:409,error:'Datos de reserva inválidos'};}
-  if(!Array.isArray(items)||!items.length||items.some(i=>i.category==='inquiry'||i.quotation===true||typeof i.estimated_usd!=='number'||!Number.isFinite(i.estimated_usd)||i.estimated_usd<0)||!estimate||estimate.pending||usd(estimate.total,row.language,'INVALID')==='INVALID')return {ok:false,status:409,error:'Hay servicios por cotizar o importes pendientes. Confirma las tarifas antes de enviar la reserva.'};
-  const kind=paid?'confirmed':'pending',linkHash=link?await digest(link):'',key=await digest(JSON.stringify([row.reference,recipient,kind,linkHash,row.full_name,row.phone,row.items_json,row.estimate_json,row.language,paid?row.payment_method:'']));
+  const automaticReceipt=paid&&p.paymentReceipt===true;
+  let items,estimate;try{items=JSON.parse(row.items_json);estimate=JSON.parse(row.estimate_json)}catch{}
+  const priced=Array.isArray(items)&&items.length&&!items.some(i=>!i||i.category==='inquiry'||i.quotation===true||typeof i.estimated_usd!=='number'||!Number.isFinite(i.estimated_usd)||i.estimated_usd<0)&&estimate&&!estimate.pending&&usd(estimate.total,row.language,'INVALID')!=='INVALID';
+  if(!priced&&!automaticReceipt)return {ok:false,status:409,error:'Hay servicios por cotizar o importes pendientes. Confirma las tarifas antes de enviar la reserva.'};
+  const kind=paid?'confirmed':'pending',linkHash=automaticReceipt?'payment-receipt':link?await digest(link):'',key=await digest(JSON.stringify(automaticReceipt?[row.reference,linkHash]:[row.reference,recipient,kind,linkHash,row.full_name,row.phone,row.items_json,row.estimate_json,row.language,paid?row.payment_method:'']));
   await env.DB.prepare("INSERT INTO crm_reservation_mail(id,reference,recipient,actor,kind,link_hash) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM crm_reservation_mail WHERE created_at>=datetime('now','-1 day'))+(SELECT COUNT(*) FROM reservation_email_outbox WHERE created_at>=datetime('now','-1 day'))<90 AND (SELECT COUNT(*) FROM crm_reservation_mail WHERE recipient=? AND created_at>=datetime('now','-1 day'))<4 ON CONFLICT(id) DO NOTHING").bind(key,row.reference,recipient,p.actor,kind,linkHash,recipient).run();
   const job=await env.DB.prepare('SELECT status,attempts FROM crm_reservation_mail WHERE id=?').bind(key).first();
   if(!job)return {ok:false,status:429,error:'Límite diario de correos alcanzado'};
@@ -175,22 +193,22 @@ export class CrmMailer extends WorkerEntrypoint {
   if(!claim.meta.changes)return {ok:false,status:409,error:'El correo ya está en proceso o agotó sus reintentos'};
   let status='retry',providerId=null,error='network';
   try{
-   const body=crmEmail(row,items,estimate,paid,link);
+   const body=automaticReceipt?recordedPaymentEmail(row):crmEmail(row,items,estimate,paid,link);
    const resp=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'alsama/crm/'+key},body:JSON.stringify({from:env.RESEND_FROM||FROM,to:[recipient],...body}),signal:AbortSignal.timeout(10000)});
    if(resp.ok){const x=await resp.json();if(typeof x.id==='string'){status='accepted';providerId=x.id;error=null}else error='invalid_response'}
    else{error='http_'+resp.status;if(resp.status>=400&&resp.status<500&&![409,429].includes(resp.status))status='failed'}
   }catch{}
   if(status!=='accepted'){await env.DB.prepare('UPDATE crm_reservation_mail SET status=?,provider_id=?,last_error=?,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(status,providerId,error,key).run();return {ok:false,status:502,error:'No se confirmó el envío. Reintenta con el mismo enlace y verifica el historial.'}}
   const statements=[env.DB.prepare("UPDATE crm_reservation_mail SET status='accepted',provider_id=?,last_error=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(providerId,key)];
-  if(paid){
+  if(paid&&!automaticReceipt){
    statements.push(env.DB.prepare("INSERT INTO crm_status_audit(reference,actor,previous_status,next_status) SELECT reference,?,status,'confirmed' FROM reservations WHERE reference=? AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(p.actor,row.reference,row.payment_version));
    statements.push(env.DB.prepare("UPDATE reservations SET status='confirmed' WHERE reference=? AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(row.reference,row.payment_version));
-  }else{
+  }else if(!paid){
    statements.push(env.DB.prepare("INSERT INTO crm_payment_audit(reference,actor,previous_method,next_method,previous_status,next_status) SELECT reference,?,payment_method,'payment_link',payment_status,'link_sent' FROM reservations WHERE reference=? AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(p.actor,row.reference,row.payment_version));
    statements.push(env.DB.prepare("UPDATE reservations SET payment_status='link_sent',payment_method='payment_link',payment_version=payment_version+1 WHERE reference=? AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(row.reference,row.payment_version));
   }
   await env.DB.batch(statements);
   const after=await env.DB.prepare('SELECT status,payment_status FROM reservations WHERE reference=?').bind(row.reference).first();
-  return {ok:true,kind,warning:paid?!(after?.payment_status==='paid'&&['confirmed','completed'].includes(after?.status)):after?.payment_status!=='link_sent'};
+  return {ok:true,kind,warning:paid?!(after?.payment_status==='paid'&&(automaticReceipt||['confirmed','completed'].includes(after?.status))):after?.payment_status!=='link_sent'};
  }
 }

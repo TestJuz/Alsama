@@ -31,3 +31,8 @@ Sales role: only GET requests list/detail/catalog/me, POST quote/create-order. N
 
 ## Edit customer contact
 Apply contact-edit-migration.sql before deploying the CRM Worker. Administrators and active sellers can edit the email or phone of an existing request from its detail; the frontend and API do not allow changing the customer name. Uses the existing Access and same-origin checks, validates contact fields, and captures who edited which fields atomically, without duplicating customer contact data in the audit. Saving changes increments the reservation revision used for payment/mail confirmation, but does not change payment status, send email, or update another reservation.
+
+## Service dates and payment receipts
+The requests list can filter by service dates independently of creation date. Hoy uses the Costa Rica calendar, and requests with a multi-day service match dates in the saved interval.
+
+Before deploying the CRM and reservations workers apply payment-receipt-migration.sql. The first change to Pagado attempts a payment receipt in the customer's saved language, independently of the commercial status. Previously paid bookings are not backfilled. A provider failure does not undo the payment; the administrator can retry from the detail. The separate action Enviar reserva retains its existing behavior. Tour reminders are scheduled independently; see ../reservations/tour-reminders.md.
