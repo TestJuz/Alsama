@@ -22,3 +22,6 @@ Order list offers Marcar pagado for non-cancelled, unpaid reservations; the acce
 
 ## CRM visual refresh
 Premium responsive green/sand dashboard, original website favicon https://alsamatourscr.com/img/tortuga.png as header logo and browser favicon (only that image allowed in CSP, no referrer), real database KPI totals, status chips, mobile cards for requests/commission tables, accessible navigation and loading. Existing payment, user, commission and rate operations are unchanged. No website or APK changes.
+
+## User lifecycle
+Apply user-removal-migration.sql once before deploy. Owner-only create/edit (including email), disable, soft-remove, and restore. Removal sets active=0 and removed_at, hides from default list; restore leaves access disabled until explicitly enabled. Principal checks active and removed_at on every authenticated request. Email edits revoke the old CRM identity; the new email still needs exact-email Cloudflare Access authorization. Cloudflare Access policies are managed separately; removing a CRM user does not delete their Cloudflare identity or seller history. Audit and writes use atomic D1 batches and optimistic versioning. Owner identity is immutable. No actual user removed by deployment.
