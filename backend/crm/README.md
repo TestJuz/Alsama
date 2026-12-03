@@ -19,3 +19,6 @@ Supersedes manual verified-base workflow. Compute from stored reservation servic
 
 ## Quick payment and loading states
 Order list offers Marcar pagado for non-cancelled, unpaid reservations; the accessible modal requires a specific payment method and confirmation. Uses the existing audited/versioned payment API with quick-path guards, no payment processing. Ver retains existing full reservation detail. All API calls show a shared loading indicator; async action buttons show a spinner and prevent repeated clicks. Errors restore controls. No public website, APK or email changes.
+
+## CRM visual refresh
+Premium responsive green/sand dashboard, original website favicon https://alsamatourscr.com/img/tortuga.png as header logo and browser favicon (only that image allowed in CSP, no referrer), real database KPI totals, status chips, mobile cards for requests/commission tables, accessible navigation and loading. Existing payment, user, commission and rate operations are unchanged. No website or APK changes.
