@@ -4,3 +4,6 @@ Cloudflare Access exact owner email allowlist, email OTP and organization-enforc
 
 ## Access identity integration
 For Worker-level Access, use Cloudflare's trusted ctx.access context with an exact application audience and administrator allowlist. Retain cryptographic JWT verification as a fallback when the native context or identity is unavailable; never trust a bare email header. Authentication failures log only fixed diagnostic reason codes, never tokens or customer details. MFA remains mandatory in the CRM Access application.
+
+## Payment tracking
+Apply payment-migration.sql once to reservations DB (check existing columns before repeating ALTER TABLE). Payment method and status are separate from commercial workflow. New and existing records default to unspecified/unrecorded; staff must verify actual payment. 'Alsama' is preserved as its own status without inferred accounting meaning. All updates use authenticated same-origin POST, enumerated inputs, conditional versioning and atomic audit record. No card data, payment processing, automatic payment link or email sending. List includes payment method/status and payment status filter.
