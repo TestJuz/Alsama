@@ -6,7 +6,31 @@ const json=(s,status=200)=>respond(JSON.stringify(s),status,'application/json; c
 const decode=s=>{if(!/^[A-Za-z0-9_-]+$/.test(s))throw Error('bad encoding');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0))};
 const parse=s=>JSON.parse(new TextDecoder().decode(decode(s)));
 let keysCache=null;
-async function authorize(req,env){
+async function authorize(req,env,ctx){
+ const aud=env.ACCESS_AUD,admins=(env.ADMIN_EMAILS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+ if(!aud||!admins.length)return null;
+ // Cloudflare provides this context only when Access authenticates the invocation.
+ // Never substitute a client-supplied email header for this trusted context.
+ if(ctx?.access){
+  const matches=Array.isArray(ctx.access.aud)?ctx.access.aud.includes(aud):ctx.access.aud===aud;
+  if(!matches){console.warn('CRM_AUTH: ACCESS_AUDIENCE_MISMATCH');return null;}
+  try{
+   const identity=await ctx.access.getIdentity();
+   if(typeof identity?.email==='string'){
+    const email=identity.email.trim().toLowerCase();
+    if(!admins.includes(email)){console.warn('CRM_AUTH: ADMIN_NOT_ALLOWED');return null;}
+    return email;
+   }
+  }catch{console.warn('CRM_AUTH: IDENTITY_LOOKUP_FAILED');}
+  // A verified application JWT is the only fallback if identity lookup is unavailable.
+ }
+ try{
+  const email=await authorizeJwt(req,env);
+  if(!email)console.warn(req.headers.has('Cf-Access-Jwt-Assertion')?'CRM_AUTH: JWT_REJECTED':'CRM_AUTH: MISSING_ACCESS_CONTEXT_AND_JWT');
+  return email;
+ }catch{console.warn('CRM_AUTH: JWT_VALIDATION_FAILED');return null;}
+}
+async function authorizeJwt(req,env){
  const team=env.ACCESS_TEAM_DOMAIN,aud=env.ACCESS_AUD,admins=(env.ADMIN_EMAILS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
  if(!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(team||'')||!aud||!admins.length)return null;
  const token=req.headers.get('Cf-Access-Jwt-Assertion');if(!token||token.length>16384)return null;
@@ -30,9 +54,9 @@ async function body(req){
  if(!req.headers.get('content-type')?.startsWith('application/json'))throw Error('invalid');
  const reader=req.body?.getReader();if(!reader)throw Error('invalid');let size=0,txt='',dec=new TextDecoder();while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();throw Error('invalid')}txt+=dec.decode(value,{stream:true})}return JSON.parse(txt+dec.decode());
 }
-export default {async fetch(req,env){
+export default {async fetch(req,env,ctx){
  const u=new URL(req.url);if(u.origin!==origin)return respond('Not found',404);
- let actor;try{actor=await authorize(req,env)}catch{}
+ let actor;try{actor=await authorize(req,env,ctx)}catch{}
  if(!actor)return respond('CRM privado. Se requiere autorización de Cloudflare Access.',403);
  const path=u.pathname;
  if(req.method==='GET'){
