@@ -1,86 +1,118 @@
-const HTML="<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Alsama CRM</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><header><div><strong>ALSAMA</strong><small>CRM · Administración privada</small></div><a href=\"/cdn-cgi/access/logout\">Cerrar sesión</a></header><main><div id=\"who\" class=\"muted\"></div><h1>Gestión comercial</h1><nav><button id=\"orders\">Solicitudes</button><button id=\"prices\">Tarifas</button></nav><p id=\"notice\" role=\"status\"></p><section id=\"content\"></section></main><script src=\"/app.js\" defer></script></body></html>", CSS="*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#f0f4f0;color:#193c31}header{background:#163d32;color:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between}header strong{font-size:23px;letter-spacing:3px}header small{display:block;color:#c7d9ce}header a{color:white}main{max-width:1400px;margin:auto;padding:24px}h1{font-size:28px;margin:12px 0}nav,.filters,.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;align-items:center}button,select,input,textarea{font:inherit;padding:10px;border:1px solid #cbd9d0;border-radius:8px;background:white;color:#193c31}button{cursor:pointer;font-weight:600}button:hover{background:#dcece2}button:disabled{opacity:.5;cursor:default}input[type=search]{min-width:210px;flex:1}textarea{width:100%;min-height:90px}table{border-collapse:collapse;width:100%;background:white;font-size:14px}th,td{text-align:left;padding:11px;border-bottom:1px solid #e4ebe5;vertical-align:top}th{color:#577064}td{overflow-wrap:anywhere}.scroll{overflow:auto;border:1px solid #dae4dc;border-radius:10px}.panel{background:white;border:1px solid #dae4dc;padding:20px;border-radius:12px;margin:14px 0}.muted,#notice{color:#526c60}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.metrics{display:flex;gap:12px;flex-wrap:wrap}.metric{min-width:120px;padding:12px;background:white;border-radius:8px;border:1px solid #dae4dc}.metric b{display:block;font-size:22px}.primary{background:#205e4a;color:white}.primary:hover{background:#164537}.priceInput{width:105px}@media(max-width:680px){main{padding:12px}td,th{padding:8px}}", JS="(function client(){\n const $=id=>document.getElementById(id), root=$('content'), notice=$('notice');\n const status={pending:'Nueva',contacted:'Contactada',quoted:'Cotizada',confirmed:'Confirmada',completed:'Completada',cancelled:'Cancelada'};\n let tab='orders',offset=0,query='',filter='',generation=0;\n function node(tag,text,parent){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e}\n function button(text,parent,fn){const b=node('button',text,parent);b.type='button';b.onclick=()=>Promise.resolve(fn()).catch(error=>say(error.message));return b}\n function say(s){notice.textContent=s}\n async function api(path,data){const r=await fetch('/api/'+path,{method:data===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Sesión vencida. Vuelve a cargar la página.');const j=await r.json();if(!r.ok)throw Error(j.error||'Error '+r.status);return j}\n function select(options,selected,parent){const s=node('select',undefined,parent);for(const [v,l] of options){const o=node('option',l,s);o.value=v} s.value=selected;return s}\n function table(cols,rows,parent){const wrap=node('div',undefined,parent);wrap.className='scroll';const t=node('table',undefined,wrap),head=node('tr',undefined,node('thead',undefined,t));cols.forEach(v=>node('th',v,head));const body=node('tbody',undefined,t);for(const row of rows){const tr=node('tr',undefined,body);for(const v of row){const td=node('td',undefined,tr);if(v instanceof Node)td.append(v);else td.textContent=v??'—'}}}\n const channel=r=>r.startsWith('WEB-')?'Web':r.startsWith('KIOSK-')?'Kiosco':'Otro';\n async function render(){\n  const gen=++generation; say('Cargando…');const params=new URLSearchParams({q:query,filter,offset:String(offset)});\n  const result=await api(tab==='orders'?'orders?'+params:'prices?'+params);if(gen!==generation)return;\n  root.replaceChildren();say('');\n  if(tab==='orders'){const metrics=node('div',undefined,root);metrics.className='metrics';for(const m of result.counts){const box=node('div',undefined,metrics);box.className='metric';node('span',status[m.status]||m.status,box);node('b',String(m.count),box)}}\n  const bar=node('div',undefined,root);bar.className='filters';const input=node('input',undefined,bar);input.type='search';input.placeholder=tab==='orders'?'Buscar referencia, nombre, correo o teléfono':'Buscar servicio o variante';input.value=query;\n  const choices=tab==='orders'?[['','Todos los estados'],...Object.entries(status)]:[['','Todas las categorías'],...['tour','shuttle','private','hotel','car','promotion'].map(x=>[x,x])];\n  const s=select(choices,filter,bar);button('Buscar',bar,()=>{query=input.value;filter=s.value;offset=0;return render()});input.addEventListener('keydown',e=>{if(e.key==='Enter'){query=input.value;filter=s.value;offset=0;render().catch(e=>say(e.message))}});\n  if(tab==='orders')table(['Referencia','Canal','Cliente','Registro UTC','Estado','Correo','Acción'],result.rows.map(r=>[r.reference,channel(r.reference),r.full_name,r.created_at,status[r.status]||r.status,r.notification_status,button('Ver',undefined,()=>detail(r.reference))]),root);\n  else table(['Categoría','Servicio','Variante','Precio base USD','Acción'],result.rows.map(r=>{const i=node('input');i.type='number';i.min='0';i.max='1000000';i.step='0.01';i.className='priceInput';i.value=r.amount_cents===null?'':(r.amount_cents/100).toFixed(2);i.placeholder='Cotizar';i.setAttribute('aria-label','Precio de '+r.service_key+' '+r.variant);const b=button('Guardar',undefined,async()=>{if(!i.validity.valid)throw Error('Precio inválido');const amount=i.value===''?null:Math.round(Number(i.value)*100);if(!confirm('¿Actualizar esta tarifa?'))return;b.disabled=true;try{await api('price',{category:r.category,service_key:r.service_key,variant:r.variant,expected:r.amount_cents,amount_cents:amount});say('Tarifa actualizada');await render()}finally{b.disabled=false}});return [r.category,r.service_key,r.variant,i,b]}),root);\n  const pager=node('div',undefined,root);pager.className='actions';button('Anterior',pager,()=>{offset=Math.max(0,offset-50);return render()}).disabled=offset===0;node('span',String(offset+1)+'–'+String(offset+result.rows.length),pager);button('Siguiente',pager,()=>{offset+=50;return render()}).disabled=result.rows.length<50;\n }\n async function detail(ref){\n  const gen=++generation;const result=await api('order?reference='+encodeURIComponent(ref));if(gen!==generation)return;const r=result.order;\n  root.replaceChildren();button('Volver a solicitudes',root,render);const p=node('div',undefined,root);p.className='panel';node('h2',r.reference+' · '+channel(r.reference),p);node('p',r.full_name+' · '+r.email+' · '+r.phone,p);node('p','WhatsApp: '+(r.whatsapp?'Sí':'No')+' · Idioma: '+r.language+' · Registro UTC: '+r.created_at,p);\n  if(channel(r.reference)==='Kiosco')node('p','Recepción: '+(r.reception_assisted?(r.receptionist_name||'Sí'):'No'),p);\n  node('p','Descuento nacional solicitado: '+(r.national_discount_requested?'Sí':'No'),p);\n  const controls=node('div',undefined,p);controls.className='actions';const s=select(Object.entries(status),r.status,controls);button('Actualizar estado',controls,async()=>{await api('status',{reference:ref,expected:r.status,status:s.value});await detail(ref)});\n  let estimate={};try{estimate=JSON.parse(r.estimate_json)}catch{}node('p','Total estimado: '+(estimate.total||'Por confirmar')+' · No verificado por servidor',p);\n  node('h3','Servicios solicitados',p);let items=[];try{items=JSON.parse(r.items_json)}catch{}for(const item of items){const card=node('div',undefined,p);card.className='panel';node('strong',item.service,card);for(const [k,v] of Object.entries(item))if(k!=='service'&&v!==null&&v!==''&&v!==undefined)node('p',k+': '+String(v),card)}\n  node('h3','Notificaciones',p);for(const e of result.mail)node('p',e.audience+' · '+e.status+' · intentos '+e.attempts,p);\n  node('h3','Notas internas',p);for(const n of result.notes){node('small',n.actor+' · '+n.created_at,p);node('pre',n.note,p)}const note=node('textarea',undefined,p);note.maxLength=2000;note.placeholder='Seguimiento del cliente';button('Guardar nota',p,async()=>{if(!note.value.trim())return;await api('note',{reference:ref,note:note.value.trim()});await detail(ref)});\n  node('h3','Historial de estados',p);for(const h of result.audit)node('p',h.created_at+' · '+h.actor+' · '+(status[h.previous_status]||h.previous_status)+' → '+(status[h.next_status]||h.next_status),p);\n }\n $('orders').onclick=()=>{tab='orders';offset=0;query='';filter='';render().catch(e=>say(e.message))};$('prices').onclick=()=>{tab='prices';offset=0;query='';filter='';render().catch(e=>say(e.message))};\n api('me').then(r=>{$('who').textContent='Administrador: '+r.email;return render()}).catch(e=>say(e.message));\n})();";
-const origin='https://alsama-crm.alsama-digital-id.workers.dev';
-const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()','Strict-Transport-Security':'max-age=31536000'};
-const respond=(s,status=200,type='text/plain; charset=utf-8')=>new Response(s,{status,headers:{...headers,'Content-Type':type}});
-const json=(s,status=200)=>respond(JSON.stringify(s),status,'application/json; charset=utf-8');
-const decode=s=>{if(!/^[A-Za-z0-9_-]+$/.test(s))throw Error('bad encoding');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0))};
-const parse=s=>JSON.parse(new TextDecoder().decode(decode(s)));
-let keysCache=null;
-async function authorize(req,env){
- const team=env.ACCESS_TEAM_DOMAIN,aud=env.ACCESS_AUD,admins=(env.ADMIN_EMAILS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
- if(!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(team||'')||!aud||!admins.length)return null;
- const token=req.headers.get('Cf-Access-Jwt-Assertion');if(!token||token.length>16384)return null;
- const parts=token.split('.');if(parts.length!==3)return null;
- const h=parse(parts[0]),p=parse(parts[1]),now=Date.now()/1000;
- if(h.alg!=='RS256'||typeof h.kid!=='string'||p.iss!==team||!(Array.isArray(p.aud)?p.aud.includes(aud):p.aud===aud)||!Number.isFinite(p.exp)||p.exp<=now||!Number.isFinite(p.iat)||p.iat>now+60||(p.nbf!==undefined&&(!Number.isFinite(p.nbf)||p.nbf>now))||typeof p.email!=='string'||!admins.includes(p.email.toLowerCase()))return null;
- if(!keysCache||keysCache.team!==team||keysCache.expires<Date.now()||!keysCache.keys.some(k=>k.kid===h.kid)){
-  const r=await fetch(team+'/cdn-cgi/access/certs',{redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)return null;
-  const data=await r.json();if(!Array.isArray(data.keys))return null;keysCache={team,keys:data.keys,expires:Date.now()+300000};
- }
- const jwk=keysCache.keys.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));if(!jwk)return null;
- const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
- if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(parts[2]),new TextEncoder().encode(parts[0]+'.'+parts[1])))return null;
- return p.email.toLowerCase();
+const ISSUER='https://weathered-queen-e677.cloudflareaccess.com';
+const HOST='https://alsama-crm.alsama-digital-id.workers.dev';
+const statuses={pending:'Nueva',contacted:'Contactada',quoted:'Cotizada',confirmed:'Confirmada',completed:'Completada',cancelled:'Cancelada'};
+const cats={tour:'Tours',shuttle:'Shuttles',private:'Transporte privado',hotel:'Hoteles',car:'Rent a Car',promotion:'Promociones'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const text=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+const enc=new TextEncoder();
+const dec=new TextDecoder();
+const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
+const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','Pragma':'no-cache','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src https://alsamatourscr.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",'Strict-Transport-Security':'max-age=31536000'};
+const respond=(html,status=200)=>new Response(html,{status,headers});
+const deny=()=>respond('<h1>Acceso restringido</h1><p>Se requiere una sesión de administrador autorizada.</p>',403);
+const redirect=p=>new Response(null,{status:303,headers:{...headers,Location:p}});
+const money=v=>typeof v==='number'&&Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(v):'Por confirmar';
+const cents=v=>v===null?'Por confirmar':money(v/100);
+const obj=v=>{try{return JSON.parse(v)}catch{return null}};
+let jwks=null,expires=0;
+async function identity(req,env){
+ const token=req.headers.get('Cf-Access-Jwt-Assertion');
+ if(!env.ACCESS_AUD||!env.ADMIN_EMAILS||!token||token.length>16384)return null;
+ try{
+  const parts=token.split('.');if(parts.length!==3)return null;
+  const h=JSON.parse(dec.decode(b64(parts[0]))),p=JSON.parse(dec.decode(b64(parts[1]))),now=Math.floor(Date.now()/1000);
+  if(h.alg!=='RS256'||typeof h.kid!=='string'||p.iss!==ISSUER||!Array.isArray(p.aud)||!p.aud.includes(env.ACCESS_AUD)||!Number.isFinite(p.exp)||p.exp<=now||!Number.isFinite(p.iat)||p.iat>now+60||(p.nbf!==undefined&&(!Number.isFinite(p.nbf)||p.nbf>now+60))||typeof p.email!=='string'||typeof p.sub!=='string'||!p.sub)return null;
+  const email=p.email.toLowerCase();
+  if(!env.ADMIN_EMAILS.split(',').map(s=>s.trim().toLowerCase()).includes(email))return null;
+  if(!jwks||Date.now()>expires||!jwks.some(k=>k.kid===h.kid)){
+   const r=await fetch(ISSUER+'/cdn-cgi/access/certs',{signal:AbortSignal.timeout(5000),redirect:'error'});if(!r.ok)return null;
+   const j=await r.json();if(!Array.isArray(j.keys))return null;jwks=j.keys;expires=Date.now()+300000;
+  }
+  const jwk=jwks.find(k=>k.kid===h.kid&&k.kty==='RSA');if(!jwk)return null;
+  const k=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+  if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',k,b64(parts[2]),enc.encode(parts[0]+'.'+parts[1])))return null;
+  return {email,csrf:await digest('alsama-crm-csrf-v1|'+token)};
+ }catch{return null}
 }
-const statuses=['pending','contacted','quoted','confirmed','completed','cancelled'];
-const categories=['tour','shuttle','private','hotel','car','promotion'];
-const refOk=v=>typeof v==='string'&&/^(KIOSK|WEB)-[A-F0-9-]{12}$/.test(v);
-const amountOk=v=>v===null||(Number.isSafeInteger(v)&&v>=0&&v<=100000000);
-async function body(req){
- if(!req.headers.get('content-type')?.startsWith('application/json'))throw Error('invalid');
- const reader=req.body?.getReader();if(!reader)throw Error('invalid');let size=0,txt='',dec=new TextDecoder();while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();throw Error('invalid')}txt+=dec.decode(value,{stream:true})}return JSON.parse(txt+dec.decode());
+const hidden=(name,v)=>'<input type="hidden" name="'+esc(name)+'" value="'+esc(v)+'">';
+const options=(items,selected)=>Object.entries(items).map(([k,v])=>'<option value="'+esc(k)+'"'+(k===selected?' selected':'')+'>'+esc(v)+'</option>').join('');
+const status=v=>statuses[v]||v;
+const date=v=>esc(String(v??'').replace('T',' ').slice(0,19))+' UTC';
+const url=(path,p)=>path+'?'+new URLSearchParams(p).toString();
+const css='*{box-sizing:border-box}body{margin:0;background:#edf3ef;color:#173c33;font:15px system-ui,Arial,sans-serif}header{background:#163d32;color:white;padding:18px 4%;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}header a{color:white}header .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px;letter-spacing:1px}header img{width:42px;height:42px;object-fit:contain;background:white;border-radius:9px;padding:3px}nav{background:white;padding:13px 4%;display:flex;gap:24px;flex-wrap:wrap;border-bottom:1px solid #d5e1d9}a{color:#205e4a;font-weight:650;text-decoration:none}a:hover{text-decoration:underline}main{max-width:1400px;margin:auto;padding:26px 4% 50px}h1{font-size:30px;margin:0 0 8px}h2{font-size:19px}p{line-height:1.5}.muted{color:#526b60}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:22px 0}.stat,.panel{background:white;border:1px solid #d6e2d9;border-radius:12px;padding:18px}.stat b{display:block;font-size:27px;margin-top:4px}.panel{margin:16px 0}.filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:18px 0}label{display:flex;flex-direction:column;gap:5px;font-weight:600}input,select,textarea,button{font:inherit;border:1px solid #bfcfc4;border-radius:7px;padding:10px;background:white;color:#173c33}button{background:#205e4a;color:white;cursor:pointer;border-color:#205e4a;font-weight:650}input[type=number]{width:120px}textarea{width:100%;min-height:85px;resize:vertical}.table-wrap{overflow:auto;background:white;border:1px solid #d6e2d9;border-radius:12px}table{width:100%;border-collapse:collapse;text-align:left;min-width:650px}th,td{padding:12px 14px;border-bottom:1px solid #e1e9e3;vertical-align:top;overflow-wrap:anywhere}th{background:#f5f8f5;font-size:12px;text-transform:uppercase;letter-spacing:.5px}tr:last-child td{border-bottom:0}.tag{display:inline-block;background:#e2eee6;padding:5px 9px;border-radius:99px;font-size:12px;font-weight:650}.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.kv{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:8px;margin:7px 0}.kv span{overflow-wrap:anywhere;white-space:pre-wrap}.small{font-size:12px}.pagination{display:flex;gap:20px;margin-top:20px}.note{white-space:pre-wrap;overflow-wrap:anywhere}.danger{color:#8e352b}.priceform{display:flex;gap:7px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.cols{grid-template-columns:1fr}main{padding:20px 12px}header,nav{padding:14px 12px}}';
+function page(who,title,body){return respond('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' · Alsama CRM</title><style>'+css+'</style></head><body><header><div class="brand"><img src="https://alsamatourscr.com/img/tortuga.png" alt=""> ALSAMA · CRM</div><div>'+esc(who.email)+' · <a href="/cdn-cgi/access/logout">Cerrar sesión</a></div></header><nav><a href="/">Solicitudes</a><a href="/prices">Tarifas</a><a href="/customers">Clientes</a><a href="/audit">Historial de tarifas</a></nav><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>')}
+const kv=(k,v)=>'<div class="kv"><span class="muted">'+esc(k)+'</span><span>'+esc(v??'—')+'</span></div>';
+const channel=r=>r.reference.startsWith('WEB-')?'Web':'SUNMI';
+const jsonArray=v=>{const x=obj(v);return Array.isArray(x)?x:[]};
+const paginate=(path,params,n,rows)=>'<div class="pagination">'+(n>0?'<a href="'+esc(url(path,{...params,page:n-1}))+'">← Anterior</a>':'')+(rows>25?'<a href="'+esc(url(path,{...params,page:n+1}))+'">Siguiente →</a>':'')+'</div>';
+async function list(req,env,who){
+ const u=new URL(req.url),q=text(u.searchParams.get('q'),100),st=text(u.searchParams.get('status'),24),ch=text(u.searchParams.get('channel'),10),n=Math.min(10000,Math.max(0,parseInt(u.searchParams.get('page')||'0',10)||0));
+ let where=['1=1'],args=[];if(q){where.push("(instr(lower(reference),lower(?))>0 OR instr(lower(full_name),lower(?))>0 OR instr(lower(email),lower(?))>0 OR instr(phone,?)>0)");args.push(q,q,q,q)}if(statuses[st]){where.push('status=?');args.push(st)}if(['web','kiosk'].includes(ch)){where.push(ch==='web'?"reference LIKE 'WEB-%'":"reference LIKE 'KIOSK-%'")}
+ const [r,s]=await Promise.all([env.ORDERS.prepare('SELECT reference,created_at,status,full_name,email,phone,notification_status,estimate_json FROM reservations WHERE '+where.join(' AND ')+' ORDER BY created_at DESC,reference DESC LIMIT 26 OFFSET ?').bind(...args,n*25).all(),env.ORDERS.prepare('SELECT status,COUNT(*) n FROM reservations GROUP BY status').all()]);
+ const counts=Object.fromEntries(s.results.map(x=>[x.status,x.n]));const stats='<div class="stats"><div class="stat">Total<b>'+s.results.reduce((t,x)=>t+x.n,0)+'</b></div>'+['pending','contacted','quoted','confirmed','completed','cancelled'].map(k=>'<div class="stat">'+statuses[k]+'<b>'+(counts[k]||0)+'</b></div>').join('')+'</div>';
+ const rows=r.results.slice(0,25).map(x=>'<tr><td><a href="'+esc(url('/order',{ref:x.reference}))+'">'+esc(x.reference)+'</a><div class="small muted">'+date(x.created_at)+'</div></td><td>'+esc(x.full_name)+'<div class="small">'+esc(x.email)+'</div></td><td>'+channel(x)+'</td><td><span class="tag">'+esc(status(x.status))+'</span></td><td>'+esc(obj(x.estimate_json)?.total||'Por confirmar')+'</td><td>'+esc(x.notification_status)+'</td></tr>').join('');
+ return page(who,'Solicitudes y reservas','<p class="muted">Bandeja unificada de solicitudes del sitio web y el kiosco.</p>'+stats+'<form class="filters" method="get"><label>Buscar<input name="q" value="'+esc(q)+'" placeholder="Nombre, referencia, correo"></label><label>Estado<select name="status">'+options({'':'Todos',...statuses},st)+'</select></label><label>Canal<select name="channel">'+options({'':'Todos',web:'Web',kiosk:'SUNMI'},ch)+'</select></label><button>Filtrar</button></form><div class="table-wrap"><table><thead><tr><th>Referencia</th><th>Cliente</th><th>Canal</th><th>Estado</th><th>Estimado USD</th><th>Correo</th></tr></thead><tbody>'+ (rows||'<tr><td colspan="6">No hay solicitudes.</td></tr>')+'</tbody></table></div>'+paginate('/',{q,status:st,channel:ch},n,r.results.length));
+}
+async function detail(req,env,who){
+ const ref=text(new URL(req.url).searchParams.get('ref'),40);if(!/^(WEB|KIOSK)-[A-F0-9-]{12}$/.test(ref))return respond('Referencia inválida',400);
+ const r=await env.ORDERS.prepare('SELECT reference,created_at,status,language,full_name,email,phone,whatsapp,reception_assisted,receptionist_name,national_discount_requested,items_json,estimate_json,notification_status,crm_version,message FROM reservations WHERE reference=?').bind(ref).first();if(!r)return respond('No encontrada',404);
+ const [a,m]=await Promise.all([env.ORDERS.prepare('SELECT actor,old_status,new_status,note,created_at FROM crm_order_audit WHERE reference=? ORDER BY id DESC LIMIT 100').bind(ref).all(),env.ORDERS.prepare('SELECT audience,status,attempts,last_error,created_at FROM reservation_email_outbox WHERE reference=? ORDER BY audience').bind(ref).all()]);
+ const items=jsonArray(r.items_json),estimate=obj(r.estimate_json)||{};
+ const services=items.map((i,j)=>'<div class="panel"><h2>'+esc(j+1)+'. '+esc(i.service)+'</h2>'+[['Categoría',i.category],['Fecha',i.date],['Hasta',i.end],['Hora',i.time],['Adultos',i.adults],['Niños',i.children],['Cantidad',i.quantity],['Recogida',i.pickup],['Destino',i.dropoff],['Habitación',i.room],['Cobertura',i.coverage],['Notas de cliente',i.note],['Estimado USD',money(i.estimated_usd)]].filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(([k,v])=>kv(k,v)).join('')+'</div>').join('');
+ const details='<div class="cols"><div class="panel"><h2>Cliente</h2>'+kv('Nombre',r.full_name)+kv('Correo',r.email)+kv('Teléfono',r.phone)+kv('WhatsApp',r.whatsapp?'Sí':'No')+kv('Idioma',r.language)+kv('Canal',channel(r))+kv('Recepcionista',r.reception_assisted?r.receptionist_name:'No aplica')+kv('Descuento nacional',r.national_discount_requested?'Solicitado · no verificado':'No')+kv('Fecha de registro',r.created_at+' UTC')+'</div><div class="panel"><h2>Estimación de reserva</h2>'+kv('Subtotal',estimate.subtotal)+kv('Descuento',estimate.discount)+kv('Impuestos y plataforma',estimate.fees)+kv('Total estimado',estimate.total)+kv('Tarifas pendientes',estimate.pending?'Sí':'No')+'<p class="muted">No es un pago ni una reserva confirmada. Verificar precios y disponibilidad.</p><h2>Correos Resend</h2>'+kv('Estado general',r.notification_status)+m.results.map(x=>kv(x.audience==='staff'?'Alsama':'Cliente',x.status+' · intentos '+x.attempts+(x.last_error?' · '+x.last_error:''))).join('')+'</div></div>';
+ const form='<form class="panel" method="post" action="/order/update">'+hidden('csrf',who.csrf)+hidden('ref',ref)+hidden('version',r.crm_version)+'<h2>Seguimiento</h2><label>Estado<select name="status">'+options(statuses,r.status)+'</select></label><p><label>Nota interna<textarea name="note" maxlength="2000" placeholder="Contacto, cotización, seguimiento…"></textarea></label></p><button>Guardar seguimiento</button><p class="small muted">El cambio queda auditado. No envía un correo ni realiza un cobro.</p></form>';
+ const audit='<div class="panel"><h2>Historial interno</h2>'+(a.results.map(x=>'<p class="note"><b>'+esc(status(x.old_status))+' → '+esc(status(x.new_status))+'</b> · '+date(x.created_at)+'<br><span class="muted">'+esc(x.actor)+'</span><br>'+esc(x.note)+'</p>').join('')||'<p class="muted">Sin cambios registrados.</p>')+'</div>';
+ return page(who,ref,'<a href="/">← Solicitudes</a> · <span class="tag">'+esc(status(r.status))+'</span>'+details+(r.message?'<div class="panel"><h2>Consulta</h2><p class="note">'+esc(r.message)+'</p></div>':'')+form+'<h2>Servicios solicitados</h2>'+services+audit);
+}
+async function prices(req,env,who){
+ const u=new URL(req.url),q=text(u.searchParams.get('q'),100),cat=text(u.searchParams.get('category'),20),n=Math.min(10000,Math.max(0,parseInt(u.searchParams.get('page')||'0',10)||0));
+ const where=[],args=[];if(cats[cat]){where.push('category=?');args.push(cat)}if(q){where.push('(instr(lower(service_key),lower(?))>0 OR instr(lower(variant),lower(?))>0)');args.push(q,q)}
+ const r=await env.PRICES.prepare('SELECT category,service_key,variant,amount_cents,crm_version,updated_at FROM service_prices'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY category,service_key,variant LIMIT 26 OFFSET ?').bind(...args,n*25).all();
+ const rows=r.results.slice(0,25).map(x=>'<tr><td>'+esc(cats[x.category]||x.category)+'</td><td>'+esc(x.service_key)+'</td><td>'+esc(x.variant)+'</td><td>'+esc(cents(x.amount_cents))+'</td><td><form class="priceform" method="post" action="/price/update">'+hidden('csrf',who.csrf)+hidden('category',x.category)+hidden('key',x.service_key)+hidden('variant',x.variant)+hidden('version',x.crm_version)+hidden('q',q)+hidden('filter',cat)+hidden('page',n)+'<input aria-label="Precio base USD" name="usd" type="number" min="0" max="1000000" step=".01" '+(!['hotel','private'].includes(x.category)?'required ':'')+'value="'+esc(x.amount_cents===null?'':(x.amount_cents/100).toFixed(2))+'" placeholder="Cotizar"><button>Guardar</button></form></td></tr>').join('');
+ return page(who,'Tarifas','<p class="muted">Precios base en USD. No incluyen el 15,5 %. Una tarifa vacía solo se permite para hoteles o transporte privado.</p><form class="filters"><label>Buscar<input name="q" value="'+esc(q)+'" placeholder="Servicio o variante"></label><label>Categoría<select name="category">'+options({'':'Todas',...cats},cat)+'</select></label><button>Filtrar</button></form><div class="table-wrap"><table><thead><tr><th>Categoría</th><th>Servicio</th><th>Variante</th><th>Actual</th><th>Nuevo precio USD</th></tr></thead><tbody>'+ (rows||'<tr><td colspan="5">Sin resultados.</td></tr>')+'</tbody></table></div>'+paginate('/prices',{q,category:cat},n,r.results.length));
+}
+async function customers(req,env,who){
+ const q=text(new URL(req.url).searchParams.get('q'),100);
+ const r=await env.ORDERS.prepare("SELECT lower(email) email, COUNT(*) n, MAX(created_at) last_seen FROM reservations WHERE instr(lower(email),lower(?))>0 OR instr(lower(full_name),lower(?))>0 GROUP BY lower(email) ORDER BY last_seen DESC LIMIT 100").bind(q,q).all();
+ return page(who,'Clientes','<p class="muted">Contactos agrupados por correo a partir de las solicitudes recibidas. Hasta 100 resultados.</p><form class="filters"><label>Buscar<input name="q" value="'+esc(q)+'"></label><button>Buscar</button></form><div class="table-wrap"><table><thead><tr><th>Correo</th><th>Solicitudes</th><th>Última solicitud</th></tr></thead><tbody>'+r.results.map(x=>'<tr><td><a href="'+esc(url('/',{q:x.email}))+'">'+esc(x.email)+'</a></td><td>'+x.n+'</td><td>'+date(x.last_seen)+'</td></tr>').join('')+'</tbody></table></div>');
+}
+async function audit(env,who){
+ const r=await env.PRICES.prepare('SELECT category,service_key,variant,actor,old_cents,new_cents,created_at FROM crm_price_audit ORDER BY id DESC LIMIT 100').all();
+ return page(who,'Historial de tarifas','<p class="muted">Últimos 100 cambios realizados desde el CRM.</p><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Servicio</th><th>Antes</th><th>Después</th><th>Administrador</th></tr></thead><tbody>'+r.results.map(x=>'<tr><td>'+date(x.created_at)+'</td><td>'+esc(x.category+' / '+x.service_key+' / '+x.variant)+'</td><td>'+esc(cents(x.old_cents))+'</td><td>'+esc(cents(x.new_cents))+'</td><td>'+esc(x.actor)+'</td></tr>').join('')+'</tbody></table></div>');
+}
+async function readForm(req){
+ if(req.headers.get('Origin')!==HOST||!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return null;
+ const r=req.body?.getReader();if(!r)return null;
+ let s='',len=0;const d=new TextDecoder();for(;;){const {done,value}=await r.read();if(done)break;len+=value.length;if(len>12000){await r.cancel();return null}s+=d.decode(value,{stream:true})}s+=d.decode();return new URLSearchParams(s);
+}
+async function mutate(req,env,who,path){
+ const p=await readForm(req);if(!p||p.get('csrf')!==who.csrf)return deny();
+ const raw=p.get('version');if(!/^\d{1,10}$/.test(raw||''))return respond('Versión inválida',400);const version=Number(raw);
+ if(path==='/order/update'){
+  const ref=text(p.get('ref'),40),st=p.get('status'),note=text(p.get('note'),2000);
+  if(!/^(WEB|KIOSK)-[A-F0-9-]{12}$/.test(ref)||!Object.hasOwn(statuses,st))return respond('Datos inválidos',400);
+  const r=await env.ORDERS.prepare('UPDATE reservations SET status=?,crm_note=?,crm_actor=?,crm_version=crm_version+1 WHERE reference=? AND crm_version=?').bind(st,note,who.email,ref,version).run();
+  if(r.meta.changes!==1)return respond('La solicitud cambió. Regrese y actualice antes de editar.',409);
+  return redirect(url('/order',{ref}));
+ }
+ if(path==='/price/update'){
+  const category=p.get('category'),service=text(p.get('key'),300),variant=text(p.get('variant'),100),usd=p.get('usd');
+  if(!Object.hasOwn(cats,category)||!service||!variant||usd===null)return respond('Datos inválidos',400);
+  let amount=null;if(usd===''){if(!['hotel','private'].includes(category))return respond('Precio requerido',400)}else{if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(usd)||Number(usd)>1000000)return respond('Precio inválido',400);amount=Math.round(Number(usd)*100)}
+  const r=await env.PRICES.prepare('UPDATE service_prices SET amount_cents=?,crm_actor=?,crm_version=crm_version+1 WHERE category=? AND service_key=? AND variant=? AND crm_version=?').bind(amount,who.email,category,service,variant,version).run();
+  if(r.meta.changes!==1)return respond('La tarifa cambió. Regrese y actualice antes de editar.',409);
+  return redirect(url('/prices',{q:text(p.get('q'),100),category:text(p.get('filter'),20),page:text(p.get('page'),10)}));
+ }
+ return respond('No encontrado',404);
 }
 export default {async fetch(req,env){
- const u=new URL(req.url);if(u.origin!==origin)return respond('Not found',404);
- let actor;try{actor=await authorize(req,env)}catch{}
- if(!actor)return respond('CRM privado. Se requiere autorización de Cloudflare Access.',403);
- const path=u.pathname;
- if(req.method==='GET'){
-  if(path==='/')return respond(HTML,200,'text/html; charset=utf-8');
-  if(path==='/app.css')return respond(CSS,200,'text/css; charset=utf-8');
-  if(path==='/app.js')return respond(JS,200,'application/javascript; charset=utf-8');
-  if(path==='/api/me')return json({email:actor});
-  const q=(u.searchParams.get('q')||'').trim().slice(0,150),f=u.searchParams.get('filter')||'',offset=Math.min(100000,Math.max(0,parseInt(u.searchParams.get('offset')||'0',10)||0));
-  try{
-   if(path==='/api/orders'){
-    if(f&&!statuses.includes(f))return json({error:'Filtro inválido'},400);
-    const {results:rows}=await env.DB.prepare("SELECT reference,full_name,created_at,status,notification_status FROM reservations WHERE (?='' OR status=?) AND (?='' OR instr(lower(reference||' '||full_name||' '||email||' '||phone),lower(?))>0) ORDER BY created_at DESC,reference DESC LIMIT 50 OFFSET ?").bind(f,f,q,q,offset).all();
-    const {results:counts}=await env.DB.prepare('SELECT status,count(*) count FROM reservations GROUP BY status').all();return json({rows,counts});
-   }
-   if(path==='/api/order'){
-    const ref=u.searchParams.get('reference');if(!refOk(ref))return json({error:'Referencia inválida'},400);
-    const order=await env.DB.prepare('SELECT reference,created_at,status,language,full_name,email,phone,whatsapp,reception_assisted,receptionist_name,national_discount_requested,items_json,estimate_json,notification_status FROM reservations WHERE reference=?').bind(ref).first();if(!order)return json({error:'No existe'},404);
-    const {results:notes}=await env.DB.prepare('SELECT actor,note,created_at FROM crm_notes WHERE reference=? ORDER BY id DESC LIMIT 100').bind(ref).all();
-    const {results:audit}=await env.DB.prepare('SELECT actor,previous_status,next_status,created_at FROM crm_status_audit WHERE reference=? ORDER BY id DESC LIMIT 100').bind(ref).all();
-    const {results:mail}=await env.DB.prepare('SELECT audience,status,attempts FROM reservation_email_outbox WHERE reference=?').bind(ref).all();return json({order,notes,audit,mail});
-   }
-   if(path==='/api/prices'){
-    if(f&&!categories.includes(f))return json({error:'Filtro inválido'},400);
-    const {results:rows}=await env.PRICES.prepare("SELECT category,service_key,variant,amount_cents,updated_at FROM service_prices WHERE (?='' OR category=?) AND (?='' OR instr(lower(service_key||' '||variant),lower(?))>0) ORDER BY category,service_key,variant LIMIT 50 OFFSET ?").bind(f,f,q,q,offset).all();return json({rows});
-   }
-  }catch{return json({error:'Error al consultar datos'},500)}
- }
- if(req.method==='POST'){
-  if(req.headers.get('Origin')!==origin||req.headers.get('Sec-Fetch-Site')==='cross-site')return json({error:'Origen no permitido'},403);
-  let p;try{p=await body(req);if(!p||typeof p!=='object'||Array.isArray(p))throw Error()}catch{return json({error:'Solicitud inválida'},400)}
-  try{
-   if(path==='/api/note'){
-    if(!refOk(p.reference)||typeof p.note!=='string'||!p.note.trim()||p.note.length>2000)return json({error:'Nota inválida'},400);
-    const r=await env.DB.prepare('INSERT INTO crm_notes(reference,actor,note) SELECT reference,?,? FROM reservations WHERE reference=?').bind(actor,p.note.trim(),p.reference).run();return r.meta.changes?json({ok:true}):json({error:'No existe'},404);
-   }
-   if(path==='/api/status'){
-    if(!refOk(p.reference)||!statuses.includes(p.expected)||!statuses.includes(p.status))return json({error:'Estado inválido'},400);
-    if(p.expected===p.status)return json({ok:true});
-    const result=await env.DB.batch([env.DB.prepare('INSERT INTO crm_status_audit(reference,actor,previous_status,next_status) SELECT reference,?,status,? FROM reservations WHERE reference=? AND status=?').bind(actor,p.status,p.reference,p.expected),env.DB.prepare('UPDATE reservations SET status=? WHERE reference=? AND status=?').bind(p.status,p.reference,p.expected)]);
-    return result[1].meta.changes?json({ok:true}):json({error:'Registro modificado. Actualiza la pantalla.'},409);
-   }
-   if(path==='/api/price'){
-    if(!categories.includes(p.category)||typeof p.service_key!=='string'||p.service_key.length>300||typeof p.variant!=='string'||p.variant.length>80||!amountOk(p.amount_cents)||!amountOk(p.expected)||(p.amount_cents===null&&!['private','hotel'].includes(p.category)))return json({error:'Tarifa inválida'},400);
-    if(p.amount_cents===p.expected)return json({ok:true});
-    const result=await env.PRICES.batch([env.PRICES.prepare('INSERT INTO crm_price_audit(category,service_key,variant,old_cents,new_cents,actor) SELECT category,service_key,variant,amount_cents,?,? FROM service_prices WHERE category=? AND service_key=? AND variant=? AND amount_cents IS ?').bind(p.amount_cents,actor,p.category,p.service_key,p.variant,p.expected),env.PRICES.prepare('UPDATE service_prices SET amount_cents=? WHERE category=? AND service_key=? AND variant=? AND amount_cents IS ?').bind(p.amount_cents,p.category,p.service_key,p.variant,p.expected)]);
-    return result[1].meta.changes?json({ok:true}):json({error:'Tarifa modificada. Actualiza la pantalla.'},409);
-   }
-  }catch{return json({error:'No se pudo guardar'},500)}
- }
- return json({error:'No encontrado'},404);
+ if(new URL(req.url).origin!==HOST)return deny();
+ const who=await identity(req,env);if(!who)return deny();
+ const path=new URL(req.url).pathname;
+ try{
+  if(req.method==='GET'){if(path==='/')return await list(req,env,who);if(path==='/order')return await detail(req,env,who);if(path==='/prices')return await prices(req,env,who);if(path==='/customers')return await customers(req,env,who);if(path==='/audit')return await audit(env,who)}
+  if(req.method==='POST')return await mutate(req,env,who,path);
+  return respond('No encontrado',404);
+ }catch{return respond('Error interno. Intente de nuevo.',500)}
 }};
