@@ -10,7 +10,7 @@ const sameDay = (title, opts={})=>({date,category:'tours',service:title,...opts}
 const ref = n => 'WEB-'+String(n).padStart(12,'0');
 function setup() {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE reservations(reference TEXT PRIMARY KEY,status TEXT,payment_status TEXT,email TEXT,language TEXT,items_json TEXT);
+  db.exec(`CREATE TABLE reservations(reference TEXT PRIMARY KEY,status TEXT,payment_status TEXT,email TEXT,language TEXT,items_json TEXT,deleted_at TEXT);
   CREATE TABLE reservation_email_outbox(created_at TEXT);
   CREATE TABLE crm_reservation_mail(created_at TEXT);`);
   db.exec(readFileSync(new URL('./tour-reminders-migration.sql',import.meta.url),'utf8'));
@@ -19,7 +19,7 @@ function setup() {
     return {bind(...args) {return {first:async()=>stmt.get(...args),run:async()=>({meta:stmt.run(...args)}),all:async()=>({results:stmt.all(...args)})}}};
   }};
   function add(n,items,status='confirmed',payment='paid',lang='es') {
-    db.prepare('INSERT INTO reservations VALUES(?,?,?,?,?,?)')
+    db.prepare('INSERT INTO reservations(reference,status,payment_status,email,language,items_json) VALUES(?,?,?,?,?,?)')
       .run(ref(n),status,payment,'customer'+n+'@example.invalid',lang,typeof items==='string'?items:JSON.stringify(items));
   }
   const sent = [];

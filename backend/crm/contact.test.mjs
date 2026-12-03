@@ -14,6 +14,7 @@ function fixture(){
  INSERT INTO crm_users VALUES('seller@example.invalid','sales',1,1,NULL),('disabled@example.invalid','sales',2,0,NULL);
  `);
  db.exec(readFileSync(new URL('./contact-edit-migration.sql',import.meta.url),'utf8'));
+ db.exec('ALTER TABLE reservations ADD COLUMN deleted_at TEXT');
  const DB={
   prepare(query){const stmt=db.prepare(query),wrap=(params)=>({
    first:async()=>stmt.get(...params),run:()=>({meta:stmt.run(...params)}),bind:(...args)=>wrap(args)
@@ -24,7 +25,7 @@ function fixture(){
  const actor=(email)=>({access:{aud:'fixture',getIdentity:async()=>({email})}});
  const send=(email,path='contact',overrides={},requestOrigin=origin)=>worker.fetch(
   new Request(origin+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','Origin':requestOrigin},body:JSON.stringify({reference:ref,version:0,email:'ana.nueva@example.invalid',phone:'+506 5555 0123',...overrides})}),env,email?actor(email):{});
- const row=()=>db.prepare('SELECT * FROM reservations').get();
+ const row=()=>db.prepare('SELECT reference,full_name,email,phone,payment_version,payment_status,status FROM reservations').get();
  const audit=()=>db.prepare('SELECT actor,email_changed,phone_changed FROM crm_contact_audit').all();
  return {send,row,audit};
 }

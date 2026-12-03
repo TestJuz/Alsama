@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import worker from './worker.js';
+const origin='https://alsama-crm.alsama-digital-id.workers.dev';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+function fixture(){
+ const db=new DatabaseSync(':memory:');
+ db.exec(`CREATE TABLE reservations(reference TEXT PRIMARY KEY,created_at TEXT,receptionist_name TEXT,payment_status TEXT,status TEXT,national_discount_requested INT,items_json TEXT,crm_seller_id INT,reception_assisted INT,deleted_at TEXT);`);
+ db.exec(read('./management-migration.sql'));
+ db.exec("ALTER TABLE crm_users ADD COLUMN removed_at TEXT;");
+ db.exec(read('./seller-rate-history-migration.sql'));
+ const DB={prepare(query){const stmt=db.prepare(query);const bound=params=>({first:async()=>stmt.get(...params),all:async()=>({results:stmt.all(...params)}),run:()=>({meta:stmt.run(...params)}),bind:(...args)=>bound(args)});return bound([])},async batch(list){db.exec('BEGIN');try{const out=list.map(s=>s.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}};
+ const send=(path,data,actor='owner@example.invalid')=>worker.fetch(new Request(origin+'/api/'+path,data?{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}:{}),{DB,ACCESS_AUD:'test',ADMIN_EMAILS:'owner@example.invalid'},{access:{aud:'test',getIdentity:async()=>({email:actor})}});
+ return {db,send};
+}
+test('creating and editing seller rates preserves historical commissions and separates service types',async()=>{
+ const {db,send}=fixture();
+ const newSeller={id:null,name:'Gabriel',rate_bps:750,private_bps:1250,active:true,version:-1};
+ assert.equal((await send('seller',newSeller)).status,200);
+ const listed=async()=>(await (await send('sellers')).json()).rows[0];
+ assert.equal((await listed()).rate_bps,750);
+ assert.equal((await listed()).private_bps,1250);
+ const add=db.prepare("INSERT INTO reservations VALUES(?,?, 'Gabriel', ?, 'confirmed', 0, ?, 1, 1, NULL)");
+ const mix=JSON.stringify([{category:'tours',estimated_usd:100},{category:'private',estimated_usd:100}]);
+ add.run('CRM-00000000-001','2000-01-01 10:00:00','paid',mix);
+ const effective=db.prepare('SELECT effective_at FROM crm_seller_rate_history').get().effective_at;
+ add.run('CRM-00000000-002',effective,'paid',mix);
+ assert.equal((await send('seller',{...newSeller,id:1,version:0,rate_bps:800,private_bps:1500})).status,200);
+ db.exec("UPDATE crm_seller_rate_history SET effective_at=datetime(effective_at,'+1 second') WHERE id=2");
+ add.run('CRM-00000000-003','2099-01-01T10:00:00Z','pending_payment',mix);
+ const r=await send('commissions');
+ assert.equal(r.status,200);
+ const {rows,summary}=await r.json();
+ assert.deepEqual(Object.fromEntries(rows.map(x=>[x.reference,[x.commission_cents,x.unverified_cents]])),{'CRM-00000000-001':[1500,0],'CRM-00000000-002':[2000,0],'CRM-00000000-003':[0,2300]});
+ assert.equal(summary[0].commission_cents,3500);
+ assert.equal(summary[0].unverified_cents,2300);
+ assert.equal((await listed()).private_bps,1500);
+ assert.equal((await send('seller',{...newSeller,id:1,version:0})).status,409);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM crm_seller_rate_history').get().n,2);
+});
+test('seller rates must be valid and sales cannot change them',async()=>{
+ const {db,send}=fixture();
+ const newSeller={id:null,name:'Jesús',rate_bps:0,private_bps:10000,active:true,version:-1};
+ for(const patch of [{rate_bps:-1},{private_bps:10001},{rate_bps:4.5}])assert.equal((await send('seller',{...newSeller,...patch})).status,400);
+ assert.equal((await send('seller',newSeller)).status,200);
+ db.exec("INSERT INTO crm_users(email,display_name,role,seller_id,active) VALUES('sales@example.invalid','Sales','sales',1,1);");
+ assert.equal((await send('seller',{...newSeller,id:1,version:0,rate_bps:101},'sales@example.invalid')).status,403);
+ const row=db.prepare('SELECT general_bps,private_bps FROM crm_seller_rate_history').get();
+ assert.deepEqual({...row},{general_bps:0,private_bps:10000});
+});

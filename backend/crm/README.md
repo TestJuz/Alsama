@@ -36,3 +36,6 @@ Apply contact-edit-migration.sql before deploying the CRM Worker. Administrators
 The requests list can filter by service dates independently of creation date. Hoy uses the Costa Rica calendar, and requests with a multi-day service match dates in the saved interval.
 
 Before deploying the CRM and reservations workers apply payment-receipt-migration.sql. The first change to Pagado attempts a payment receipt in the customer's saved language, independently of the commercial status. Previously paid bookings are not backfilled. A provider failure does not undo the payment; the administrator can retry from the detail. The separate action Enviar reserva retains its existing behavior. Tour reminders are scheduled independently; see ../reservations/tour-reminders.md.
+
+## Per-seller commission rates
+Apply seller-rate-history-migration.sql first. CRM administrators can set a general-service rate and a separate private-transport rate in Vendedores, with defaults of 5% and 10%. The report and order detail use the seller's rate effective when the request was created; requests without an applicable earlier rate keep the former defaults. Rates accept 0–100% with two decimals. Existing discounts, exclusions, service pricing and payment gating are unchanged. Rate changes are recorded atomically with the seller update and audit entry; no backfill or actual payout.

@@ -19,11 +19,13 @@ function make(options={}){
  sql.exec(readFileSync(new URL('./reservation-create-mail-migration.sql',import.meta.url),'utf8').replace(/^ALTER TABLE .*$/m,''));
  const items=options.unpriced?[{service:'Excursión',category:'tours',quotation:true}]:[{service:'Excursión',category:'tours',estimated_usd:50}];
  sql.prepare('INSERT INTO reservations VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(reference,'customer@example.invalid','Example Customer','55550100',JSON.stringify(items),JSON.stringify({total:'$57.75',pending:!!options.unpriced}),options.lang||'es','unspecified',options.paid?'paid':'unrecorded',0,'pending');
+ sql.exec('ALTER TABLE reservations ADD COLUMN created_at TEXT');
+ sql.exec(readFileSync(new URL('./reservation-delete-email-language-migration.sql',import.meta.url),'utf8'));
  const DB={prepare(query){const stmt=sql.prepare(query);const wrap=params=>({first:async()=>stmt.get(...params),run:()=>({meta:stmt.run(...params)}),bind:(...args)=>wrap(args)});return wrap([])},async batch(list){sql.exec('BEGIN');try{const out=list.map(x=>x.run());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
  const env={DB,ACCESS_AUD:'test',ADMIN_EMAILS:actor,RESEND_API_KEY:'not-a-real-key'};
  env.MAILER=new CrmMailer(env);
  const request=(path,fields)=>crm.fetch(new Request(origin+'/api/'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({reference,...fields})}),env,{access:{aud:'test',getIdentity:async()=>({email:actor})}});
- const mark=(quick=false,version=0,method='card')=>request('payment',{status:'paid',method,version,quick});
+ const mark=(quick=false,version=0,method='card')=>request('payment',{status:'paid',method,version,quick,language:options.lang==='es'||!options.lang?'es':'en'});
  return {sql,env,request,mark};
 }
 test('quick and full save send customer payment receipt once; only once; manual reservation confirmation remains a separate action',async(t)=>{
