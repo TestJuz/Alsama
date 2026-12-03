@@ -1,3 +1,4 @@
+import { hasLivePrices, repriceStoredItem } from "../lib/priceSync";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const CartContext = createContext(null);
@@ -17,7 +18,8 @@ function normalizeCartItems(value) {
 function readStoredCart() {
   try {
     const stored = window.localStorage.getItem(storageKey);
-    return stored ? normalizeCartItems(JSON.parse(stored)) : [];
+    const items=stored ? normalizeCartItems(JSON.parse(stored)) : [];
+    return hasLivePrices()?items.map(repriceStoredItem):items;
   } catch {
     return [];
   }
@@ -35,7 +37,8 @@ export function CartProvider({ children }) {
       if (event.key !== storageKey) return;
 
       try {
-        setItems(event.newValue ? normalizeCartItems(JSON.parse(event.newValue)) : []);
+        const items=event.newValue ? normalizeCartItems(JSON.parse(event.newValue)) : [];
+        setItems(hasLivePrices()?items.map(repriceStoredItem):items);
       } catch {
         setItems([]);
       }
