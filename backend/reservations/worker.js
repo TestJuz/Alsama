@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),b=>b.toString(16).padStart(2,'0')).join('');
 const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -127,3 +128,69 @@ export default {async fetch(req,env,ctx){
  return response({success:false,code:'RATE_LIMIT'},429);
  }catch{return response({success:false,code:'SERVER'},500)}
 }};
+
+function safePaymentLink(v){
+ if(typeof v!=='string'||v.length>2048||/[\u0000-\u0020]/.test(v))return null;
+ try{const u=new URL(v);if(u.protocol!=='https:'||u.username||u.password||u.port||!/^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(u.hostname)||/\.(local|internal|localhost|test|invalid|example)$/i.test(u.hostname))return null;return u.href}catch{return null}
+}
+function crmEmail(row,items,estimate,paid,link){
+ const lang=['es','en','fr'].includes(row.language)?row.language:'es';
+ const t={
+ es:{confirmed:'Reserva confirmada',pending:'Reserva pendiente',confirmedText:'Hemos registrado tu pago. Tu reserva con Alsama Tours está confirmada.',pendingText:'Tu reserva está pendiente de pago. Favor proceder con el pago utilizando el enlace proporcionado por nuestro equipo.',button:'Proceder con el pago',reference:'Referencia',name:'Cliente',email:'Correo',phone:'Teléfono',services:'Servicios de la reserva',date:'Fecha',end:'Fecha de salida / devolución',time:'Hora',pickup:'Recogida / hotel',dropoff:'Destino / devolución',room:'Habitación',coverage:'Cobertura',adults:'Adultos / pasajeros',children:'Niños',quantity:'Cantidad',note:'Detalles adicionales',variant:'Tarifa / variante',price:'Importe (USD)',total:'Total de la reserva (USD)',paidStatus:'Pagado',pendingStatus:'Pendiente de pago',method:'Método de pago',contact:'¿Necesitas ayuda? Contáctanos',quote:'Por cotizar',status:'Estado'},
+ en:{confirmed:'Booking confirmed',pending:'Booking pending',confirmedText:'We have recorded your payment. Your Alsama Tours booking is confirmed.',pendingText:'Your booking is awaiting payment. Please proceed with payment using the link provided by our team.',button:'Proceed to payment',reference:'Reference',name:'Customer',email:'Email',phone:'Phone',services:'Booked services',date:'Date',end:'Checkout / return date',time:'Time',pickup:'Pickup / hotel',dropoff:'Destination / return',room:'Room',coverage:'Coverage',adults:'Adults / passengers',children:'Children',quantity:'Quantity',note:'Additional details',variant:'Rate / option',price:'Amount (USD)',total:'Booking total (USD)',paidStatus:'Paid',pendingStatus:'Awaiting payment',method:'Payment method',contact:'Need help? Contact us',quote:'To be quoted',status:'Status'},
+ fr:{confirmed:'Réservation confirmée',pending:'Réservation en attente',confirmedText:'Nous avons enregistré votre paiement. Votre réservation Alsama Tours est confirmée.',pendingText:'Votre réservation est en attente de paiement. Veuillez procéder au paiement via le lien fourni par notre équipe.',button:'Procéder au paiement',reference:'Référence',name:'Client',email:'E-mail',phone:'Téléphone',services:'Services réservés',date:'Date',end:'Date de départ / retour',time:'Heure',pickup:'Prise en charge / hôtel',dropoff:'Destination / retour',room:'Chambre',coverage:'Couverture',adults:'Adultes / passagers',children:'Enfants',quantity:'Quantité',note:'Détails supplémentaires',variant:'Tarif / option',price:'Montant (USD)',total:'Total de la réservation (USD)',paidStatus:'Payé',pendingStatus:'En attente de paiement',method:'Mode de paiement',contact:'Besoin d’aide ? Contactez-nous',quote:'À deviser',status:'Statut'}
+ }[lang];
+ const methods={es:{payment_link:'Link de pago',card:'Tarjeta',sinpe:'SINPE Móvil',bank_transfer:'Transferencia bancaria',cash:'Efectivo',other:'Otros',unspecified:'Sin definir'},en:{payment_link:'Payment link',card:'Card',sinpe:'SINPE Móvil',bank_transfer:'Bank transfer',cash:'Cash',other:'Other',unspecified:'Not specified'},fr:{payment_link:'Lien de paiement',card:'Carte',sinpe:'SINPE Móvil',bank_transfer:'Virement bancaire',cash:'Espèces',other:'Autre',unspecified:'Non précisé'}}[lang];
+ const title=paid?t.confirmed:t.pending,intro=paid?t.confirmedText:t.pendingText;
+ const format=v=>usd(v,lang,t.quote),rows=[[t.reference,row.reference],[t.name,row.full_name],[t.email,row.email],[t.phone,row.phone],[t.status,paid?t.paidStatus:t.pendingStatus],...(paid?[[t.method,methods[row.payment_method]||row.payment_method]]:[])];
+ const details=items.map(i=>({title:String(i.service||'').slice(0,200),category:copies[lang].categories[i.category]||i.category,fields:[[t.date,i.date],[t.end,i.end],[t.time,i.time],[t.pickup,i.pickup],[t.dropoff,i.dropoff],[t.room,i.room],[t.coverage,i.coverage],[t.variant,i.variant],[t.adults,i.adults],[t.children,i.children],[t.quantity,i.quantity],[t.note,i.note]].filter(([,v])=>v!==undefined&&v!==null&&v!==''),amount:i.quotation===true?t.quote:format(i.estimated_usd)}));
+ const fields=arr=>arr.map(([k,v])=>'<tr><td style="padding:6px 0;color:#64756d;font-size:13px;width:42%;vertical-align:top">'+esc(k)+'</td><td style="padding:6px 0;font-weight:600;overflow-wrap:anywhere">'+esc(v)+'</td></tr>').join('');
+ const card=arr=>'<table role="presentation" width="100%" cellspacing="0" style="border:1px solid #dce8df;border-radius:13px;background:#f8fbf8;margin:12px 0"><tr><td style="padding:14px"><table role="presentation" width="100%">'+fields(arr)+'</table></td></tr></table>';
+ const l=mailLabels[lang],totals=[[l.subtotal,format(estimate.subtotal)],[l.discount,format(estimate.discount)],[l.fees,format(estimate.fees)],[t.total,format(estimate.total)]];
+ const html='<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f1f5ef;font:15px/1.6 Arial,sans-serif;color:#203e34"><table role="presentation" width="100%" cellspacing="0"><tr><td align="center" style="padding:24px 8px"><table role="presentation" width="100%" cellspacing="0" style="max-width:660px;background:#fff;border-radius:20px;overflow:hidden"><tr><td style="background:#164c3e;color:white;padding:27px"><img src="https://alsamatourscr.com/img/tortuga.png" width="68" height="68" alt="Alsama Tours" style="background:white;border-radius:14px;padding:5px;vertical-align:middle"><span style="font-size:23px;letter-spacing:2px;font-weight:bold;margin-left:12px">ALSAMA TOURS</span><h1 style="font-size:28px;line-height:1.2;margin:20px 0 8px">'+esc(title)+'</h1><p style="margin:0;color:#e1eee6">'+esc(intro)+'</p></td></tr><tr><td style="padding:22px">'+card(rows)+'<h2 style="font-size:20px">'+esc(t.services)+'</h2>'+details.map(i=>'<h3 style="font-size:17px;margin:20px 0 4px">'+esc(i.title)+'</h3><div style="font-size:12px;color:#658075">'+esc(i.category)+'</div>'+card([...i.fields,[t.price,i.amount]])).join('')+card(totals)+(paid?'':'<div style="margin:24px 0;text-align:center"><a href="'+esc(link)+'" style="display:inline-block;border-radius:10px;background:#166a52;color:white;padding:15px 25px;text-decoration:none;font-weight:bold">'+esc(t.button)+'</a><p style="font-size:12px;color:#64756d;overflow-wrap:anywhere">'+esc(link)+'</p></div>')+'<p>'+esc(t.contact)+': <a href="mailto:info@alsamatourscr.com">info@alsamatourscr.com</a> · <a href="https://wa.me/50661672539">+506 6167 2539</a></p></td></tr><tr><td align="center" style="background:#164c3e;color:#e2efe8;padding:16px">ALSAMA TOURS · COSTA RICA</td></tr></table></td></tr></table></body></html>';
+ const text=[title,intro,...rows.map(([k,v])=>k+': '+v),'',t.services,...details.flatMap(i=>[i.title+' · '+i.category,...i.fields.map(([k,v])=>k+': '+v),t.price+': '+i.amount,'']),...totals.map(([k,v])=>k+': '+v),...(!paid?[t.button+': '+link]:[]),t.contact,'info@alsamatourscr.com','+506 6167 2539'].join('\n');
+ return {subject:title+' | '+row.reference,html,text,reply_to:STAFF};
+}
+export class CrmMailer extends WorkerEntrypoint {
+ async sendReservation(p){
+  const env=this.env;
+  if(!env.RESEND_API_KEY)return {ok:false,status:503,error:'Servicio de correo no configurado'};
+  if(!p||typeof p.actor!=='string'||!p.actor||p.confirm!==true||!/^(KIOSK|WEB|CRM)-[A-F0-9-]{12}$/.test(p.reference||'')||!Number.isSafeInteger(p.version)||typeof p.paid!=='boolean')return {ok:false,status:400,error:'Solicitud inválida'};
+  const row=await env.DB.prepare('SELECT * FROM reservations WHERE reference=?').bind(p.reference).first();
+  if(!row)return {ok:false,status:404,error:'Reserva inexistente'};
+  const paid=row.payment_status==='paid',cancelled=row.status==='cancelled'||['cancelled_provider','cancelled_customer','cancelled_alsama'].includes(row.payment_status);
+  if(cancelled||paid!==p.paid||row.payment_version!==p.version)return {ok:false,status:409,error:'El estado de la reserva cambió o está cancelada. Recarga la página.'};
+  const recipient=String(row.email||'').toLowerCase();
+  if(!/^[^\s@]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(recipient))return {ok:false,status:400,error:'El correo del cliente no es válido'};
+  const link=paid?'':safePaymentLink(p.link);
+  if(!paid&&!link)return {ok:false,status:400,error:'Pega un enlace HTTPS de pago válido'};
+  let items,estimate;try{items=JSON.parse(row.items_json);estimate=JSON.parse(row.estimate_json)}catch{return {ok:false,status:409,error:'Datos de reserva inválidos'};}
+  if(!Array.isArray(items)||!items.length||items.some(i=>i.category==='inquiry'||i.quotation===true||typeof i.estimated_usd!=='number'||!Number.isFinite(i.estimated_usd)||i.estimated_usd<0)||!estimate||estimate.pending||usd(estimate.total,row.language,'INVALID')==='INVALID')return {ok:false,status:409,error:'Hay servicios por cotizar o importes pendientes. Confirma las tarifas antes de enviar la reserva.'};
+  const kind=paid?'confirmed':'pending',linkHash=link?await digest(link):'',key=await digest(JSON.stringify([row.reference,recipient,kind,linkHash,row.full_name,row.phone,row.items_json,row.estimate_json,row.language,paid?row.payment_method:'']));
+  await env.DB.prepare("INSERT INTO crm_reservation_mail(id,reference,recipient,actor,kind,link_hash) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM crm_reservation_mail WHERE created_at>=datetime('now','-1 day'))+(SELECT COUNT(*) FROM reservation_email_outbox WHERE created_at>=datetime('now','-1 day'))<90 AND (SELECT COUNT(*) FROM crm_reservation_mail WHERE recipient=? AND created_at>=datetime('now','-1 day'))<4 ON CONFLICT(id) DO NOTHING").bind(key,row.reference,recipient,p.actor,kind,linkHash,recipient).run();
+  const job=await env.DB.prepare('SELECT status,attempts FROM crm_reservation_mail WHERE id=?').bind(key).first();
+  if(!job)return {ok:false,status:429,error:'Límite diario de correos alcanzado'};
+  if(job.status==='accepted')return {ok:true,duplicate:true,kind};
+  const claim=await env.DB.prepare("UPDATE crm_reservation_mail SET status='sending',attempts=attempts+1,lease_until=datetime('now','+2 minutes'),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('pending','retry','sending') AND attempts<3 AND created_at>=datetime('now','-23 hours') AND (lease_until IS NULL OR lease_until<datetime('now'))").bind(key).run();
+  if(!claim.meta.changes)return {ok:false,status:409,error:'El correo ya está en proceso o agotó sus reintentos'};
+  let status='retry',providerId=null,error='network';
+  try{
+   const body=crmEmail(row,items,estimate,paid,link);
+   const resp=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'alsama/crm/'+key},body:JSON.stringify({from:env.RESEND_FROM||FROM,to:[recipient],...body}),signal:AbortSignal.timeout(10000)});
+   if(resp.ok){const x=await resp.json();if(typeof x.id==='string'){status='accepted';providerId=x.id;error=null}else error='invalid_response'}
+   else{error='http_'+resp.status;if(resp.status>=400&&resp.status<500&&![409,429].includes(resp.status))status='failed'}
+  }catch{}
+  if(status!=='accepted'){await env.DB.prepare('UPDATE crm_reservation_mail SET status=?,provider_id=?,last_error=?,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(status,providerId,error,key).run();return {ok:false,status:502,error:'No se confirmó el envío. Reintenta con el mismo enlace y verifica el historial.'}}
+  const statements=[env.DB.prepare("UPDATE crm_reservation_mail SET status='accepted',provider_id=?,last_error=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(providerId,key)];
+  if(paid){
+   statements.push(env.DB.prepare("INSERT INTO crm_status_audit(reference,actor,previous_status,next_status) SELECT reference,?,status,'confirmed' FROM reservations WHERE reference=? AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(p.actor,row.reference,row.payment_version));
+   statements.push(env.DB.prepare("UPDATE reservations SET status='confirmed' WHERE reference=? AND payment_version=? AND payment_status='paid' AND status NOT IN ('confirmed','completed','cancelled')").bind(row.reference,row.payment_version));
+  }else{
+   statements.push(env.DB.prepare("INSERT INTO crm_payment_audit(reference,actor,previous_method,next_method,previous_status,next_status) SELECT reference,?,payment_method,'payment_link',payment_status,'link_sent' FROM reservations WHERE reference=? AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(p.actor,row.reference,row.payment_version));
+   statements.push(env.DB.prepare("UPDATE reservations SET payment_status='link_sent',payment_method='payment_link',payment_version=payment_version+1 WHERE reference=? AND payment_version=? AND status<>'cancelled' AND payment_status NOT IN ('paid','cancelled_provider','cancelled_customer','cancelled_alsama') AND (payment_status<>'link_sent' OR payment_method<>'payment_link')").bind(row.reference,row.payment_version));
+  }
+  await env.DB.batch(statements);
+  const after=await env.DB.prepare('SELECT status,payment_status FROM reservations WHERE reference=?').bind(row.reference).first();
+  return {ok:true,kind,warning:paid?!(after?.payment_status==='paid'&&['confirmed','completed'].includes(after?.status)):after?.payment_status!=='link_sent'};
+ }
+}
