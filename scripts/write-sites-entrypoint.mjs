@@ -228,13 +228,17 @@ async function writeStaticRouteEntrypoints() {
   const html = await readFile("dist/index.html", "utf8");
   const sitemap = await readFile("public/sitemap.xml", "utf8");
   const urls = [...sitemap.matchAll(/<loc>https:\/\/alsamatourscr\.com([^<]*)<\/loc>/g)];
-  const paths = [...new Set(urls.map((match) => match[1] || "/"))];
+  const receiptPaths = ["/thank-you/", "/es/thank-you/", "/fr/thank-you/"];
+  const paths = [...new Set([...urls.map((match) => match[1] || "/"), ...receiptPaths])];
 
   for (const pathname of paths) {
     if (pathname === "/") continue;
     const clean = pathname.replace(/^\/+|\/+$/g, "");
     if (!clean) continue;
-    const routeHtml = withSeo(html, pathname);
+    let routeHtml = withSeo(html, pathname);
+    if (receiptPaths.includes(pathname)) {
+      routeHtml = routeHtml.replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex, follow" />');
+    }
     const dir = path.join("dist", clean);
     await mkdir(dir, { recursive: true });
 

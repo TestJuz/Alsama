@@ -6,24 +6,12 @@ import { useCart } from "../context/CartContext";
 import { useLanguage } from "../context/LanguageContext";
 import { businessContact, routes } from "../lib/site";
 
-const CONTACT_EMAIL = "info@alsamatourscr.com";
-function formatCartItems(items) {
-  if (!items.length) return "No selected items.";
-
-  return items
-    .map((item) => {
-      const meta = item.meta?.length ? ` (${item.meta.join(" | ")})` : "";
-      return `${item.type}: ${item.title}${meta}`;
-    })
-    .join("\n");
-}
-
 export function ContactForm({ title = "Contact", text, placeholder, buttonLabel = "Send" }) {
   const [hint, setHint] = useState("");
   const [isSending, setIsSending] = useState(false);
   const navigate = useNavigate();
   const { items, count, clearCart } = useCart();
-  const { t, language } = useLanguage();
+  const { t, language, localize } = useLanguage();
   const reservationRef=useRef(null);
 
   async function handleSubmit(event) {
@@ -39,19 +27,18 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
     const phone = String(data.get("phone") || "").trim();
     const hasWhatsApp = String(data.get("hasWhatsApp") || "").trim();
     const message = String(data.get("message") || "").trim();
-    const selectedItems = formatCartItems(items);
 
     setIsSending(true);
     setHint("Sending your request...");
 
     try {
       if(data.get('consent')!=='on')throw Error('Consent required');
-      await sendWebRequest(buildWebRequest({items,name,email,phone,whatsapp:hasWhatsApp,language,message}),reservationRef);
+      const receipt = await sendWebRequest(buildWebRequest({items,name,email,phone,whatsapp:hasWhatsApp,language,message}),reservationRef);
 
       setHint("Thanks. Your request was sent to Alsama Tours.");
       form.reset();
       if (count) clearCart();
-      navigate(routes.thankYou);
+      navigate(localize(routes.thankYou), { state: count ? { reservationReference: receipt.reference } : { inquiryReceived: true } });
     } catch (error) {
       setHint("We could not send the message. Please email info@alsamatourscr.com or try again.");
     } finally {

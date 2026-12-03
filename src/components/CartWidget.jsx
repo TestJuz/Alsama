@@ -1,5 +1,7 @@
 import { Mail, Pencil, Phone, Send, ShoppingCart, Trash2, User, X } from "lucide-react";
 import { useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { routes } from "../lib/site";
 import { useLanguage } from "../context/LanguageContext";
 import { buildWebRequest, sendWebRequest } from "../lib/webReservations";
 import { useCart } from "../context/CartContext";
@@ -177,7 +179,8 @@ function hasHotelDateBeforeMinimum(checkIn, checkOut, minimumDate) {
 }
 
 export function CartWidget() {
-  const {language,t}=useLanguage();
+  const {language,t,localize}=useLanguage();
+  const navigate = useNavigate();
   const reservationRef=useRef(null);
   const { items, count, removeItem, updateItem, clearCart } = useCart();
   const [open, setOpen] = useState(false);
@@ -233,16 +236,14 @@ export function CartWidget() {
 
     try {
       if(data.get('consent')!=='on')throw Error('Consent required');
-      await sendWebRequest(buildWebRequest({items,name:fullName,email,phone,whatsapp:hasWhatsApp,national:isCostaRicanNational,language}),reservationRef);
+      const receipt = await sendWebRequest(buildWebRequest({items,name:fullName,email,phone,whatsapp:hasWhatsApp,national:isCostaRicanNational,language}),reservationRef);
 
-      setRequestHint("Thanks. Your service request was sent to Alsama Tours.");
       form.reset();
       setRequestNational("no");
       clearCart();
-      window.setTimeout(() => {
-        setRequestOpen(false);
-        setRequestHint("");
-      }, 1400);
+      setRequestOpen(false);
+      setRequestHint("");
+      navigate(localize(routes.thankYou), { state: { reservationReference: receipt.reference } });
     } catch (error) {
       setRequestHint(`We could not send the request. Please email ${CONTACT_EMAIL} or try again.`);
     } finally {
