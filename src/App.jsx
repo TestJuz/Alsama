@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useLanguage } from "./context/LanguageContext";
+import { useCart } from "./context/CartContext";
 import { applySeo, getRouteSeo } from "./lib/seo";
 import { routes } from "./lib/site";
 import { transportLandings, transportHub, aboutPath } from "./lib/transportLandings";
@@ -25,6 +26,7 @@ const TravelGuidePage = lazy(() => import("./pages/TravelGuidePage").then((modul
 
 
 function ScrollManager() {
+  const {priceRevision}=useCart();
   const location = useLocation();
   const navigate = useNavigate();
   const { language } = useLanguage();
@@ -45,7 +47,7 @@ function ScrollManager() {
 
   useEffect(() => {
     applySeo(getRouteSeo(location.pathname, language));
-  }, [language, location.pathname]);
+  }, [language, location.pathname, priceRevision]);
 
   useEffect(() => {
     if (location.hash) {

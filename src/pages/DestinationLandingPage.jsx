@@ -1,3 +1,4 @@
+import { useCart } from "../context/CartContext";
 import { Link, useLocation } from "react-router-dom";
 import { ContactForm } from "../components/ContactForm";
 import { SiteLayout } from "../components/SiteLayout";
@@ -180,6 +181,7 @@ function formatUSD(value) {
 }
 
 export function DestinationLandingPage() {
+  useCart();
   const location = useLocation();
   const { language, localize, t } = useLanguage();
   const basePath = stripLanguagePrefix(location.pathname);

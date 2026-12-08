@@ -49,10 +49,10 @@ function FeaturedCard({ item, origin, originLabel, onOpenGallery, onBook }) {
 }
 
 export function FeaturedToursSection({ sanJoseTours, jacoTours, sanJoseHref, jacoHref }) {
-  const { addItem } = useCart();
+  const { addItem, priceRevision } = useCart();
   const [galleryState, setGalleryState] = useState(null);
   const [tourRequest, setTourRequest] = useState(null);
-  const allTours = useMemo(() => getAllTours(), []);
+  const allTours = useMemo(() => getAllTours(), [priceRevision]);
 
   function openGallery(item) {
     setGalleryState({

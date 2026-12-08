@@ -245,7 +245,7 @@ export function CartWidget() {
       setRequestHint("");
       navigate(localize(routes.thankYou), { state: { reservationReference: receipt.reference } });
     } catch (error) {
-      setRequestHint(error?.message === "LINK_NOT_ALLOWED" ? requestLinkError(language) : `We could not send the request. Please email ${CONTACT_EMAIL} or try again.`);
+      setRequestHint(error?.message === "PRICE_LOADING" ? t("Updating live prices. Please try again in a moment.") : error?.message === "LINK_NOT_ALLOWED" ? requestLinkError(language) : `We could not send the request. Please email ${CONTACT_EMAIL} or try again.`);
     } finally {
       setRequestSending(false);
     }

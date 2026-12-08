@@ -188,7 +188,7 @@ function ShuttleRouteCard({
 }
 
 export function ShuttleExplorer() {
-  const { addItem } = useCart();
+  const { addItem, priceRevision } = useCart();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("query") || "");
   const [region, setRegion] = useState("");
@@ -245,7 +245,7 @@ export function ShuttleExplorer() {
     }
 
     return items;
-  }, [departure, query, region, sort]);
+  }, [departure, query, region, sort, priceRevision]);
 
   useEffect(() => {
     setVisibleRouteCount(SHUTTLE_BATCH_SIZE);

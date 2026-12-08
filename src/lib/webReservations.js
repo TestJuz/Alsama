@@ -1,8 +1,10 @@
+import { isPriceLoading } from "./priceSync";
 const ENDPOINT='https://alsama-tour-reservations.alsama-digital-id.workers.dev/reservations';
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
 const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):'';
 const categories={'Tour':'tours','Shuttle':'shuttles','Private transport':'private','Hotel':'hotels','Rent a car':'cars'};
 export function buildWebRequest({items=[],name,email,phone,whatsapp,national='no',language='en',message=''}){
+ if(items.length&&isPriceLoading())throw Error('PRICE_LOADING');
  const selected=items.map(i=>{
   const d=i.details||{},category=String(i.id).startsWith('promotion-')?'promotion':categories[i.type]||'inquiry',quantity=Math.max(1,Number(i.quantity)||1);
   const price=category!=='promotion'&&category!=='inquiry'&&typeof i.price==='number'&&Number.isFinite(i.price)&&i.price>=0?i.price*quantity:null;

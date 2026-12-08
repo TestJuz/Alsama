@@ -187,7 +187,7 @@ function formatPricingBreakdown(breakdown, language) {
     .join(" + ");
 }
 export function RentACarRates() {
-  const { addItem } = useCart();
+  const { addItem, priceRevision } = useCart();
   const { language, t } = useLanguage();
   const [searchParams] = useSearchParams();
   const initialPeriod = periods.some((item) => item.value === searchParams.get("period")) ? searchParams.get("period") : "diario";
@@ -225,7 +225,7 @@ export function RentACarRates() {
         if (typeDiff) return typeDiff;
         return a.seguro_basico - b.seguro_basico;
       });
-  }, [activeTypes, passengers, period]);
+  }, [activeTypes, passengers, period, priceRevision]);
 
   const cheapest = filteredRates[0];
   const periodLabel = t(periods.find((item) => item.value === period)?.label || period);

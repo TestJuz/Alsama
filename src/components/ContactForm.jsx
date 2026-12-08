@@ -40,7 +40,7 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
       if (count) clearCart();
       navigate(localize(routes.thankYou), { state: count ? { reservationReference: receipt.reference } : { inquiryReceived: true } });
     } catch (error) {
-      setHint(error?.message === "LINK_NOT_ALLOWED" ? requestLinkError(language) : "We could not send the message. Please email info@alsamatourscr.com or try again.");
+      setHint(error?.message === "PRICE_LOADING" ? t("Updating live prices. Please try again in a moment.") : error?.message === "LINK_NOT_ALLOWED" ? requestLinkError(language) : "We could not send the message. Please email info@alsamatourscr.com or try again.");
     } finally {
       setIsSending(false);
     }

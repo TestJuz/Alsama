@@ -8,6 +8,8 @@ import { limitedPromotions } from './promotions';
 export const PRICE_API='https://alsama-service-prices.alsama-digital-id.workers.dev/prices';
 const key=(category,service,variant)=>JSON.stringify([category,service,variant]);
 let loaded=false;
+let loading=true;
+export const isPriceLoading=()=>loading;
 export const hasLivePrices=()=>loaded;
 
 // Build an explicit mapping for every price-bearing field. The built-in values
@@ -45,7 +47,7 @@ export async function loadCatalogPrices(){
   const res=await fetch(PRICE_API,{method:'GET',cache:'no-store',signal:AbortSignal.timeout(6000),redirect:'error',credentials:'omit'});
   if(!res.ok)throw Error('HTTP '+res.status);
   return applyPriceSnapshot(await res.json());
- }catch(err){console.warn('Alsama live prices unavailable:',err?.message);return false;}
+ }catch(err){console.warn('Alsama live prices unavailable:',err?.message);return false;}finally{loading=false;if(typeof window!=='undefined')window.dispatchEvent(new Event('alsama:prices'));}
 }
 export function priceStatusMessage(lang){
  return ({en:'Live prices unavailable. Displayed prices are estimates and must be confirmed by our agents.',es:'Tarifas en línea no disponibles. Los precios mostrados son estimados y deben confirmarse con nuestros agentes.',fr:'Tarifs en ligne indisponibles. Les prix affichés sont estimatifs et doivent être confirmés par nos agents.'})[lang]||'Live prices unavailable. Displayed prices are estimates.';
@@ -78,3 +80,5 @@ export function repriceStoredItem(item){
  result.meta=Array.isArray(item.meta)?item.meta.filter(m=>typeof m!=='string'||!/^\s*\$[\d,.]+\s*$/.test(m)):[];
  return result;
 }
+
+export function priceLoadingMessage(lang){return ({en:'Updating live rates. Displayed prices are estimates until the update finishes.',es:'Actualizando tarifas. Los precios mostrados son estimados hasta finalizar la actualización.',fr:'Actualisation des tarifs. Les prix affichés restent estimatifs pendant la mise à jour.'})[lang]||'Updating live rates. Displayed prices are estimates.';}

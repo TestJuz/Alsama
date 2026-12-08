@@ -1,4 +1,4 @@
-import { hasLivePrices, repriceStoredItem } from "../lib/priceSync";
+import { hasLivePrices, isPriceLoading, repriceStoredItem } from "../lib/priceSync";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const CartContext = createContext(null);
@@ -27,6 +27,16 @@ function readStoredCart() {
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(readStoredCart);
+  const [priceRevision,setPriceRevision]=useState(()=>isPriceLoading()?0:1);
+  useEffect(()=>{
+    function refresh(){
+      if(hasLivePrices())setItems(current=>current.map(repriceStoredItem));
+      setPriceRevision(1);
+    }
+    window.addEventListener("alsama:prices",refresh);
+    if(!isPriceLoading())refresh();
+    return()=>window.removeEventListener("alsama:prices",refresh);
+  },[]);
 
   useEffect(() => {
     window.localStorage.setItem(storageKey, JSON.stringify(items));
@@ -50,8 +60,10 @@ export function CartProvider({ children }) {
 
   const value = useMemo(() => ({
     items,
+    priceRevision,
     count: items.reduce((total, item) => total + item.quantity, 0),
     addItem(item) {
+      if(hasLivePrices())item=repriceStoredItem(item);
       setItems((current) => {
         const existing = current.find((entry) => entry.id === item.id);
         if (existing) {
@@ -74,7 +86,7 @@ export function CartProvider({ children }) {
     clearCart() {
       setItems([]);
     }
-  }), [items]);
+  }), [items,priceRevision]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

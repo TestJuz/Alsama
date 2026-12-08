@@ -65,7 +65,7 @@ function TourCard({ item, onAdd, onOpenGallery, preview = false }) {
 }
 
 export function ToursPage() {
-  const { addItem } = useCart();
+  const { addItem, priceRevision } = useCart();
   const [origin, setOrigin] = useState("all");
   const [query, setQuery] = useState("");
   const [difficulty, setDifficulty] = useState("");
@@ -76,7 +76,7 @@ export function ToursPage() {
     Object.fromEntries(tourOrigins.map((item) => [item.value, 3]))
   );
 
-  const allTours = useMemo(() => getAllTours(), []);
+  const allTours = useMemo(() => getAllTours(), [priceRevision]);
 
   const filteredTours = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
