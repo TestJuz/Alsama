@@ -132,6 +132,8 @@ export function SiteLayout({
             <a className="muted" href={businessContact.phoneHref}>{businessContact.phoneDisplay}</a>
             <a className="muted" href={businessContact.facebook} target="_blank" rel="noreferrer">Facebook</a>
             <a className="muted" href={businessContact.instagram} target="_blank" rel="noreferrer">Instagram</a>
+            <Link className="muted" to={localize("/transport-routes")}>Transport routes</Link>
+            <Link className="muted" to={localize("/about")}>About us</Link>
             <Link className="muted" to={localize(routes.privacy)}>Privacy Policy</Link>
             <a className="muted" href={footerBackToTop}>Back to top</a>
           </nav>

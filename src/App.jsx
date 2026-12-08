@@ -3,7 +3,9 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "re
 import { useLanguage } from "./context/LanguageContext";
 import { applySeo, getRouteSeo } from "./lib/seo";
 import { routes } from "./lib/site";
+import { transportLandings, transportHub, aboutPath } from "./lib/transportLandings";
 
+const TransportLandingPage = lazy(() => import("./pages/TransportLandingPage").then(m=>({default:m.TransportLandingPage})));
 const HomePage = lazy(() => import("./pages/HomePage").then((module) => ({ default: module.HomePage })));
 const ShuttlePage = lazy(() => import("./pages/ShuttlePage").then((module) => ({ default: module.ShuttlePage })));
 const PrivateTransportPage = lazy(() =>
@@ -76,6 +78,7 @@ export function App() {
     <Suspense fallback={null}>
       <ScrollManager />
       <Routes>
+        {["","/es","/fr"].flatMap(prefix=>[transportHub,aboutPath,...transportLandings.map(x=>x.path)].map(path=><Route key={prefix+path} path={prefix+path} element={<TransportLandingPage />} />))}
         <Route path={routes.home} element={<HomePage />} />
         <Route path="/inicio" element={<Navigate replace to={routes.home} />} />
         <Route path={routes.shuttle} element={<ShuttlePage />} />

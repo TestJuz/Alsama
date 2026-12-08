@@ -191,7 +191,7 @@ export function TravelGuidePage() {
   return (
     <SiteLayout
       homeTo={localize(routes.home)}
-      contactTo="#contact"
+      contactTo={localize(routes.home)+"#contact"}
       brandTo={localize(routes.home)}
       footerBackToTop="#top"
     >
@@ -241,7 +241,7 @@ export function TravelGuidePage() {
                 <h2>{copy.cta}</h2>
                 <p className="muted">{copy.ctaText}</p>
               </div>
-              <Link className="btn btn--primary" to={localize(routes.privateTransport)}>
+              <Link className="btn btn--primary" to={localize("/transport-routes")}>
                 {language === "es" ? "Transporte privado" : language === "fr" ? "Transport privé" : "Private transportation"}
               </Link>
             </div>

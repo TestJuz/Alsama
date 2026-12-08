@@ -1,5 +1,6 @@
 import { businessContact, findTourBySlug, localizePath, routes, stripLanguagePrefix } from "./site";
 import { getPageTitle, translateText } from "./nativeI18n";
+import { getLanding, landingTitle, landingDescription, transportHub, aboutPath, hubTitle, hubDescription, aboutTitle, aboutDescription } from "./transportLandings";
 
 export const siteBaseUrl = "https://alsamatourscr.com/";
 export const siteName = "Alsama Tours";
@@ -142,15 +143,9 @@ function normalizePath(pathname) {
   return cleaned || routes.home;
 }
 
-function runtimeOrigin() {
-  if (typeof window !== "undefined") return window.location.origin;
-  return new URL(siteBaseUrl).origin;
-}
+function runtimeOrigin() { return new URL(siteBaseUrl).origin; }
 
-function runtimeBaseUrl() {
-  if (typeof window !== "undefined") return new URL(import.meta.env.BASE_URL, window.location.origin).href;
-  return siteBaseUrl;
-}
+function runtimeBaseUrl() { return siteBaseUrl; }
 
 export function absoluteUrl(value = "") {
   if (/^https?:\/\//i.test(value)) return value;
@@ -186,6 +181,12 @@ function buildAlternates(basePath) {
 export function getRouteSeo(pathname, language = "en") {
   const localizedPathname = normalizePath(pathname);
   const basePath = normalizePath(stripLanguagePrefix(localizedPathname));
+  const landing=getLanding(basePath);
+  if(landing||basePath===transportHub||basePath===aboutPath){
+    const title=(landing?landingTitle(landing,language):basePath===transportHub?hubTitle[language]:aboutTitle[language])+" | "+siteName;
+    const description=localizedDescription(landing?landingDescription(landing,language):basePath===transportHub?hubDescription[language]:aboutDescription[language],language);
+    return {title,description,canonical:canonicalUrl(localizePath(basePath,language)),alternates:buildAlternates(basePath),image:absoluteUrl("og.jpg"),type:"website",schema:buildSchema(basePath,language,title,description)};
+  }
   const routeKey = routeKeyFromPath(basePath);
 
   if (routeKey) {
@@ -208,7 +209,8 @@ export function getRouteSeo(pathname, language = "en") {
   if (basePath.startsWith(tourPrefix)) {
     const tour = findTourBySlug(basePath.slice(tourPrefix.length));
     if (tour) {
-      const title = `${translateText(tour.title, language)} | ${siteName}`;
+      const origin= tour.origin==="jaco"?"Jacó":"San José";
+      const title = ({en:`${translateText(tour.title,language)} Tour from ${origin}`,es:`${translateText(tour.title,language)} desde ${origin}`,fr:`${translateText(tour.title,language)} depuis ${origin}`})[language]+" | "+siteName;
       const description = localizedDescription(`Book ${tour.title} from ${tour.originLabel}. ${tour.excerpt}`, language);
       return {
         title,
@@ -289,7 +291,6 @@ function buildSchema(basePath, language, title, description, tour) {
       "@type": "Offer",
       price: tour.price,
       priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
       url: canonicalUrl(localizedPagePath)
     };
     webPage.itinerary = tour.locations.map((name) => ({ "@type": "Place", name }));
