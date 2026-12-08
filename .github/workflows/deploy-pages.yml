@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     timeout-minutes: 30
     steps:
@@ -37,10 +37,13 @@ jobs:
 
       - name: Install pinned prerender browser
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
-          npx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/alsama-prerender"
+          npm install --prefix "$RUNNER_TEMP/alsama-prerender" --no-save --package-lock=false playwright@1.56.1
+          node "$RUNNER_TEMP/alsama-prerender/node_modules/playwright/cli.js" install --with-deps chromium
 
       - name: Prerender and validate every indexable page
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/alsama-prerender/node_modules/playwright/index.mjs
         run: node scripts/prerender.mjs
 
       - name: Optimize social image
