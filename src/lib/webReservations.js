@@ -14,7 +14,17 @@ export function buildWebRequest({items=[],name,email,phone,whatsapp,national='no
  const formatted=n=>hasPrice?money(n):'Price on request';
  return {language:language==='es'?'es':'en',full_name:name,email,phone,whatsapp_on_this_number:whatsapp,reception_assisted:'no',receptionist_name:'',costa_rican_national:national,subtotal:formatted(subtotal),national_discount_amount:formatted(discount),taxes_and_platform_15_5_percent:formatted(fees),estimated_total:formatted(subtotal-discount+fees),pending_prices:selected.some(i=>i.estimated_usd===null)?'Yes':'No',selected_items:selected.map(i=>JSON.stringify(i)).join('\n'),consent:'Yes'};
 }
+const hasPublicLink=v=>{
+ if(typeof v!=='string')return false;
+ const s=v.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g,'').replace(/\[\s*\.\s*\]|\(\s*\.\s*\)/g,'.');
+ return /https?\s*:|(?:^|[^a-z0-9])www\s*\.|drshare\s*\.\s*online|(?:[a-z0-9-]+\.)+[a-z]{2,63}(?=[/:?#])/i.test(s);
+};
+export function requestLinkError(language){
+ return ({es:'Por seguridad, elimina los enlaces de tu solicitud. Escribe los lugares y detalles directamente.',fr:'Pour votre sécurité, retirez les liens de votre demande et indiquez directement les lieux et détails.',en:'For security, remove links from your request and enter locations and details directly.'})[language]||'For security, remove links from your request.';
+}
 export async function sendWebRequest(payload,ref){
+ const items=payload.selected_items.split('\n').map(s=>JSON.parse(s));
+ if([payload.full_name,payload.phone,payload.receptionist_name].some(hasPublicLink)||items.some(i=>['service','note','pickup','dropoff','room','coverage','variant','time','end'].some(k=>hasPublicLink(i[k]))))throw Error('LINK_NOT_ALLOWED');
  const fingerprint=JSON.stringify(payload);
  if(ref.current?.fingerprint!==fingerprint)ref.current={fingerprint,id:'WEB-'+crypto.randomUUID().slice(0,12).toUpperCase()};
  const response=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...payload,request_reference:ref.current.id}),signal:AbortSignal.timeout(30000)});
