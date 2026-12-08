@@ -3,7 +3,7 @@ import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { routes } from "../lib/site";
 import { useLanguage } from "../context/LanguageContext";
-import { buildWebRequest, sendWebRequest } from "../lib/webReservations";
+import { buildWebRequest, sendWebRequest, requestLinkError } from "../lib/webReservations";
 import { useCart } from "../context/CartContext";
 import {
   getOneBusinessDayAdvanceDateInputValue,
@@ -245,7 +245,7 @@ export function CartWidget() {
       setRequestHint("");
       navigate(localize(routes.thankYou), { state: { reservationReference: receipt.reference } });
     } catch (error) {
-      setRequestHint(`We could not send the request. Please email ${CONTACT_EMAIL} or try again.`);
+      setRequestHint(error?.message === "LINK_NOT_ALLOWED" ? requestLinkError(language) : `We could not send the request. Please email ${CONTACT_EMAIL} or try again.`);
     } finally {
       setRequestSending(false);
     }
