@@ -3,6 +3,12 @@ import { sendDueTourReminders } from "./tour-reminders.js";
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),b=>b.toString(16).padStart(2,'0')).join('');
 const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+// Public intake must not carry external links into staff email or CRM.
+const hasPublicLink=v=>{
+ if(typeof v!=='string')return false;
+ const s=v.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g,'').replace(/\[\s*\.\s*\]|\(\s*\.\s*\)/g,'.');
+ return /https?\s*:|(?:^|[^a-z0-9])www\s*\.|drshare\s*\.\s*online|(?:[a-z0-9-]+\.)+[a-z]{2,63}(?=[/:?#])/i.test(s);
+};
 const STAFF='info@alsamatourscr.com';
 const FROM='Alsama Tours <reservations@mail.alsamatourscr.com>';
 const copies={
@@ -117,6 +123,7 @@ export default {scheduled(controller,env,ctx){
  if(web&&(p.reception_assisted!=='no'||p.receptionist_name))return response({success:false,code:'INVALID'},400);
  let items;try{items=p.selected_items.split('\n').map(s=>JSON.parse(s))}catch{return response({success:false,code:'INVALID'},400)}
  if(!items.length||items.length>30||items.some(x=>!x||!clean(x.service,200)||!['tours','shuttles','private','hotels','cars','promotion',...(web?['inquiry']:[])].includes(x.category)||(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&!(web&&!x.date))))return response({success:false,code:'INVALID'},400);
+ if([name,phone,staff].some(hasPublicLink)||items.some(i=>['service','note','pickup','dropoff','room','coverage','variant','time','end'].some(k=>hasPublicLink(i[k]))))return response({success:false,code:'LINK_NOT_ALLOWED'},400);
  if(web){items=items.map(i=>({service:clean(i.service,200),category:i.category,date:clean(i.date,10),end:clean(i.end,10),time:clean(i.time,10),pickup:clean(i.pickup,120),dropoff:clean(i.dropoff,120),room:clean(i.room,120),coverage:clean(i.coverage,40),note:clean(i.note,1500),adults:Math.min(99,Math.max(0,Number(i.adults)||0)),children:Math.min(99,Math.max(0,Number(i.children)||0)),quantity:Math.min(99,Math.max(1,Number(i.quantity)||1)),quotation:i.quotation===true,estimated_usd:typeof i.estimated_usd==='number'&&Number.isFinite(i.estimated_usd)&&i.estimated_usd>=0&&i.estimated_usd<=100000000?i.estimated_usd:null}));}
  const estimate={subtotal:clean(p.subtotal,40),discount:clean(p.national_discount_amount,40),fees:clean(p.taxes_and_platform_15_5_percent,40),total:clean(p.estimated_total,40),pending:p.pending_prices==='Yes',verified:false};
  const normalized=[ref,lang,name,email,phone,p.whatsapp_on_this_number==='yes'?1:0,p.reception_assisted==='yes'?1:0,p.reception_assisted==='yes'?staff:null,p.costa_rican_national==='yes'?1:0,JSON.stringify(items),JSON.stringify(estimate)];
@@ -124,7 +131,7 @@ export default {scheduled(controller,env,ctx){
  const existing=await env.DB.prepare('SELECT payload_hash FROM reservations WHERE reference=?').bind(ref).first();
  if(existing){if(existing.payload_hash!==hash)return response({success:false,code:'CONFLICT'},409);ctx.waitUntil(notify(env,ref).catch(()=>{}));return response({success:true,reference:ref,status:'pending',duplicate:true})}
  const source=await digest((req.headers.get('CF-Connecting-IP')||'unknown')+'|'+new Date().toISOString().slice(0,10));
- const result=await env.DB.prepare("INSERT INTO reservations(reference,language,full_name,email,phone,whatsapp,reception_assisted,receptionist_name,national_discount_requested,items_json,estimate_json,payload_hash,source_hash) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reservations WHERE source_hash=? AND created_at>=datetime('now','-1 hour'))<60 ON CONFLICT(reference) DO NOTHING").bind(...normalized,hash,source,source).run();
+ const result=await env.DB.prepare("INSERT INTO reservations(reference,language,full_name,email,phone,whatsapp,reception_assisted,receptionist_name,national_discount_requested,items_json,estimate_json,payload_hash,source_hash) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reservations WHERE source_hash=? AND created_at>=datetime('now','-1 hour') AND (?=0 OR reference LIKE 'WEB-%'))<? ON CONFLICT(reference) DO NOTHING").bind(...normalized,hash,source,source,web?1:0,web?15:60).run();
  if(result.meta.changes===1){ctx.waitUntil(notify(env,ref).catch(()=>{}));return response({success:true,reference:ref,status:'pending'},201)}
  const saved=await env.DB.prepare('SELECT payload_hash FROM reservations WHERE reference=?').bind(ref).first();
  if(saved){if(saved.payload_hash!==hash)return response({success:false,code:'CONFLICT'},409);ctx.waitUntil(notify(env,ref).catch(()=>{}));return response({success:true,reference:ref,status:'pending',duplicate:true})}
