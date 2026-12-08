@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { buildWebRequest, sendWebRequest } from "../lib/webReservations";
+import { buildWebRequest, sendWebRequest, requestLinkError } from "../lib/webReservations";
 import { useNavigate } from "react-router-dom";
 import { Mail, MessageSquareText, Phone, Send, User } from "lucide-react";
 import { useCart } from "../context/CartContext";
@@ -40,7 +40,7 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
       if (count) clearCart();
       navigate(localize(routes.thankYou), { state: count ? { reservationReference: receipt.reference } : { inquiryReceived: true } });
     } catch (error) {
-      setHint("We could not send the message. Please email info@alsamatourscr.com or try again.");
+      setHint(error?.message === "LINK_NOT_ALLOWED" ? requestLinkError(language) : "We could not send the message. Please email info@alsamatourscr.com or try again.");
     } finally {
       setIsSending(false);
     }
