@@ -45,3 +45,5 @@ En **Facturación** los administradores pueden descargar un CSV mensual o de un 
 
 ## Inicio del CRM y vista previa contable
 Dashboard es la pantalla inicial. Muestra tours y demás servicios de hoy, tours futuros sin pago registrado, próximos siete días, solicitudes nuevas y reservas pendientes. Usa fechas del servicio en Costa Rica; cancela/excluye los movimientos comerciales cancelados, incluye estadías activas y muestra solo asignaciones explícitas al vendedor. No emite cobros ni correos. En Facturación, la vista previa abre el mes actual, admite selección de otro mes o rango, y pagina el mismo conjunto de movimientos que exporta el CSV. Acceso exclusivo de administradores.
+
+**Descarga en Excel.** La interfaz descarga un libro `.xlsx` nativo que conserva tildes, ñ y º sin depender de cómo Excel detecte la codificación de un CSV. Las cifras son celdas numéricas y los datos ingresados por el cliente se escriben como texto, nunca como fórmulas. La exportación CSV UTF-8 se conserva para integraciones existentes.

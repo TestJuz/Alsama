@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import crm from './worker.js';
 
@@ -85,4 +86,20 @@ test('billing preview matches CSV and is paginated without changing the export',
  const b=await (await get(dates+'&view=preview&offset=50')).json();
  assert.equal(b.count,66);assert.equal(b.rows.length,16);assert.equal(b.offset,50);
  assert.equal((await get(dates)).headers.get('x-report-rows'),'66');
+});
+
+test('native Excel download preserves Spanish characters, numeric cells and literal user input',async()=>{
+ const {get,db}=setup();
+ db.prepare('UPDATE reservations SET full_name=? WHERE reference=?').run('=1+2 & Muñoz <José> 🐢','KIOSK-B');
+ const params='from=2026-12-01&to=2026-12-01&format=xlsx';
+ const r=await get(params);assert.equal(r.status,200);
+ assert.match(r.headers.get('content-type'),/spreadsheetml/);
+ assert.match(r.headers.get('content-disposition'),/\.xlsx"/);
+ assert.equal(r.headers.get('x-report-rows'),'5');
+ const b=Buffer.from(await r.arrayBuffer()), xml=b.toString('utf8');
+ assert.deepEqual([...b.subarray(0,4)],[80,75,3,4]);assert.match(xml,/N\.º de movimiento/);
+ assert.match(xml,/=1\+2 &amp; Muñoz &lt;José&gt; 🐢/);assert.doesNotMatch(xml,/<f>/);
+ assert.match(xml,/<c r="V5"><v>103\.95<\/v><\/c>/);
+ assert.equal((await get(params,seller)).status,403);
+ if(process.env.BILLING_XLSX_TEST_FILE)writeFileSync(process.env.BILLING_XLSX_TEST_FILE,b);
 });
