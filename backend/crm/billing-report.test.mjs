@@ -73,3 +73,16 @@ test('large exports fail explicitly instead of truncating',async()=>{
  const r=await get('from=2026-12-20&to=2026-12-20');
  assert.equal(r.status,422);assert.match((await r.json()).error,/2.000/);
 });
+
+test('billing preview matches CSV and is paginated without changing the export',async()=>{
+ const {get,db}=setup();const dates='from=2026-12-01&to=2026-12-01';
+ assert.equal((await get(dates+'&view=preview',seller)).status,403);
+ const a=await (await get(dates+'&view=preview')).json();
+ assert.equal(a.count,5);assert.equal(a.first,2);
+ assert.deepEqual(a.rows.map(r=>r[0]),[2,3,4,5,8]);assert.equal(a.rows[3][21],103.95);
+ db.exec(`WITH RECURSIVE n(i) AS(VALUES(100) UNION ALL SELECT i+1 FROM n WHERE i<160)
+ INSERT INTO crm_payment_audit SELECT i,'WEB-A','2026-12-01 12:00:00','cash','card','paid','paid' FROM n;`);
+ const b=await (await get(dates+'&view=preview&offset=50')).json();
+ assert.equal(b.count,66);assert.equal(b.rows.length,16);assert.equal(b.offset,50);
+ assert.equal((await get(dates)).headers.get('x-report-rows'),'66');
+});
