@@ -11,7 +11,7 @@ async function synchronize(env, request = fetch) {
   const name = "Alsama CRM - directorio sincronizado";
   const url = `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/access/groups/${env.CF_ACCESS_GROUP_ID}`;
   const call = async (method, body) => {
-    const response = await request(url, { method, redirect:"error", headers:{Authorization:`Bearer ${env.CF_ACCESS_GROUP_TOKEN}`, "Content-Type":"application/json"}, ...(body ? {body:JSON.stringify(body)} : {}) });
+    const response = await request(url, { method, redirect:"manual", headers:{Authorization:`Bearer ${env.CF_ACCESS_GROUP_TOKEN}`, "Content-Type":"application/json"}, ...(body ? {body:JSON.stringify(body)} : {}) });
     if (!response.ok) throw new Error(`Access group ${method} rejected: ${response.status}`);
     const data = await response.json();
     if (!data.success || data.result?.id !== env.CF_ACCESS_GROUP_ID || data.result.name !== name) throw new Error("Unexpected Access group response");
