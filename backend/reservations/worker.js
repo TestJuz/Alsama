@@ -174,7 +174,93 @@ function recordedPaymentEmail(row){
  const contact=help+' '+STAFF;
  return {subject:title+' | '+row.reference,text:[title,intro,ref+': '+row.reference,contact].join('\n'),html:'<h1>'+esc(title)+'</h1><p>'+esc(intro)+'</p><p>'+esc(ref)+': '+esc(row.reference)+'</p><p>'+esc(contact)+'</p>',reply_to:STAFF};
 }
+const supplierEmailOk = v => typeof v==='string' && v.length<=254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(v);
+const supplierIndexesOk = v => Array.isArray(v)&&v.length>0&&v.length<=30&&v.every(n=>Number.isSafeInteger(n)&&n>=0&&n<30)&&new Set(v).size===v.length;
+const supplierWords = (v,n=200) => labelText(String(v??'').replace(/(?:[$₡€£]|\b(?:USD|CRC|EUR|GBP)\b)\s*[\d.,]+|[\d.,]+\s*(?:[$₡€£]|\b(?:USD|CRC|EUR|GBP|dólares|colones)\b)/gi,'').replace(/\b(?:precio|price|tarifa|total|descuento|discount)\s*[:=]?\s*[\d.,]+/gi,''),n);
+function supplierRows(row,items,lang){
+ const es=lang==='es', fields=[];
+ const add=(a,b,v)=>{if(v!==''&&v!=null&&v!=='—')fields.push([es?a:b,String(v)])};
+ add('Referencia','Reference',row.reference);add('Cliente','Guest',supplierWords(row.full_name,120));
+ add('Idioma del cliente','Guest language',({es:'Español',en:'English',fr:'Français'})[row.language]||'—');
+ const groups=items.map(i=>{
+  const rows=[],field=(a,b,v)=>{if(v!==''&&v!=null&&v!=='—')rows.push([es?a:b,String(v)])};
+  field('Fecha','Date',asDate(i.date));field('Fecha final','End date',asDate(i.end));
+  field('Hora','Time',/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(i.time||'')?i.time:'');
+  if(i.category!=='cars'){field('Adultos','Adults',asCount(i.adults));field('Niños','Children',asCount(i.children))}
+  field('Cantidad','Quantity',asCount(i.quantity));
+  field('Recogida / hotel','Pickup / hotel',supplierWords(i.pickup,120));field('Destino / devolución','Destination / return',supplierWords(i.dropoff,120));
+  field('Habitación','Room',supplierWords(i.room,120));
+  field('Cobertura','Coverage',({seguro_basico:es?'Seguro básico':'Basic insurance',full_cover:es?'Cobertura completa':'Full coverage'})[i.coverage]||'');
+  return {title:supplierWords(i.service,200)|| (es?'Servicio':'Service'),rows};
+ });
+ return {fields,groups,heading:es?'Solicitud de reserva para proveedor':'Supplier reservation request',intro:es?'Por favor, verifica disponibilidad y confirma los servicios solicitados con Alsama Tours.':'Please verify availability and confirm the requested services with Alsama Tours.'};
+}
+function supplierMail(data,reference,lang){
+ const t=([k,v])=>'<tr><td style="padding:6px;color:#527263">'+esc(k)+'</td><td style="padding:6px;font-weight:bold">'+esc(v)+'</td></tr>';
+ const html='<div style="font:15px Arial,sans-serif;max-width:650px;margin:auto;color:#163d32"><div style="padding:24px;background:#163d32;color:white"><strong>ALSAMA TOURS · COSTA RICA</strong><h1>'+esc(data.heading)+'</h1></div><p>'+esc(data.intro)+'</p><table>'+data.fields.map(t).join('')+'</table>'+data.groups.map(g=>'<div style="border:1px solid #cdded3;padding:14px;margin:12px 0"><h2 style="font-size:18px">'+esc(g.title)+'</h2><table>'+g.rows.map(t).join('')+'</table></div>').join('')+'<p>Alsama Tours · info@alsamatourscr.com</p></div>';
+ const text=[data.heading,data.intro,...data.fields.map(([k,v])=>k+': '+v),'',...data.groups.flatMap(g=>[g.title,...g.rows.map(([k,v])=>k+': '+v),'']),'Alsama Tours · info@alsamatourscr.com'].join('\n');
+ return {subject:data.heading+' | '+reference,html,text,reply_to:STAFF};
+}
+function supplierPdf(data){
+ // ASCII PDF with WinAnsi escaped text. Every xref offset is an ASCII byte offset.
+ const cp={'€':128,'’':146,'‘':145,'“':147,'”':148,'–':150,'—':151,'…':133};
+ const literal=s=>Array.from(String(s).normalize('NFC'),c=>{const n=cp[c]||c.codePointAt(0);return n>=32&&n<=126?(/[()\\]/.test(c)?'\\'+c:c):n>=128&&n<=255?'\\'+n.toString(8).padStart(3,'0'):'?'}).join('');
+ const wrap=s=>String(s).match(/.{1,84}(?:\s+|$)|.{1,84}/g)||[''];
+ const lines=['ALSAMA TOURS | COSTA RICA',data.heading,data.intro,'',...data.fields.map(([k,v])=>k+': '+v),'',...data.groups.flatMap(g=>[g.title,...g.rows.map(([k,v])=>'  '+k+': '+v),'']),'info@alsamatourscr.com'].flatMap(wrap);
+ const pages=[];for(let i=0;i<lines.length;i+=44)pages.push(lines.slice(i,i+44));
+ const objects=['','<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+ const kid=[];for(const [i,page] of pages.entries()){
+   const pageId=objects.length, streamId=pageId+1;kid.push(pageId+' 0 R');
+   const header='0.09 0.24 0.20 rg 0 770 612 22 re f\n0 0 0 rg\n';
+   const content=header+'BT /F1 11 Tf 15 TL 44 748 Td '+page.map((line,j)=>(j?'T* ':'')+'('+literal(line)+') Tj').join('\n')+' ET\nBT /F1 9 Tf 44 28 Td ('+(i+1)+' / '+pages.length+') Tj ET';
+   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents '+streamId+' 0 R >>','<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream');
+ }
+ objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+kid.join(' ')+'] >>';
+ let pdf='%PDF-1.4\n',offsets=[0];for(let i=1;i<objects.length;i++){offsets.push(pdf.length);pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=pdf.length;pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+ return btoa(pdf);
+}
+async function prepareSupplier(env,p){
+ if(!p||!p.actor||typeof p.actor!=='string'||!/^(KIOSK|WEB|CRM)-[A-F0-9-]{12}$/.test(p.reference||'')||!Number.isSafeInteger(p.version)||p.version<0||!supplierIndexesOk(p.indexes)||!['en','es'].includes(p.language))return {ok:false,status:400,error:'Selecciona servicios válidos'};
+ const row=await env.DB.prepare('SELECT reference,language,full_name,status,payment_status,payment_version,items_json,deleted_at FROM reservations WHERE reference=?').bind(p.reference).first();
+ if(!row||row.deleted_at)return {ok:false,status:404,error:'Reserva inexistente'};
+ if(row.status==='cancelled'||String(row.payment_status).startsWith('cancelled')||row.payment_version!==p.version)return {ok:false,status:409,error:'La reserva cambió o está cancelada. Vuelve a abrirla.'};
+ let items;try{items=JSON.parse(row.items_json)}catch{}
+ const indexes=[...p.indexes].sort((a,b)=>a-b);
+ if(!Array.isArray(items)||indexes.some(n=>!items[n]||typeof items[n].service!=='string'||!items[n].service.trim()||items[n].category==='inquiry'))return {ok:false,status:400,error:'Servicios seleccionados inválidos'};
+ const data=supplierRows(row,indexes.map(n=>items[n]),p.language);
+ return {ok:true,row,indexes,data};
+}
+
 export class CrmMailer extends WorkerEntrypoint {
+ async supplierPdf(p){
+  const prepared=await prepareSupplier(this.env,p);if(!prepared.ok)return prepared;
+  return {ok:true,pdf:supplierPdf(prepared.data)};
+ }
+ async sendSupplierReservation(p){
+  const env=this.env;
+  if(!env.RESEND_API_KEY)return {ok:false,status:503,error:'Servicio de correo no configurado'};
+  if(p?.confirm!==true||!supplierEmailOk(p.recipient)||p.recipient.toLowerCase()===STAFF)return {ok:false,status:400,error:'Confirma un correo de proveedor válido y distinto de la copia de Alsama'};
+  const prepared=await prepareSupplier(env,p);if(!prepared.ok)return prepared;
+  const {row,indexes,data}=prepared,recipient=p.recipient.toLowerCase();
+  const body=supplierMail(data,row.reference,p.language);
+  const key=await digest(JSON.stringify([row.reference,recipient,indexes,body]));
+  await env.DB.prepare("INSERT INTO crm_supplier_mail(id,reference,recipient,actor,item_indexes,language) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM crm_supplier_mail WHERE created_at>=datetime('now','-1 day'))<25 AND (SELECT COUNT(*) FROM crm_supplier_mail WHERE recipient=? AND created_at>=datetime('now','-1 day'))<8 AND (SELECT COUNT(*) FROM crm_supplier_mail WHERE created_at>=datetime('now','-1 day'))+(SELECT COUNT(*) FROM crm_reservation_mail WHERE created_at>=datetime('now','-1 day'))+(SELECT COUNT(*) FROM reservation_email_outbox WHERE created_at>=datetime('now','-1 day'))<90 ON CONFLICT(id) DO NOTHING").bind(key,row.reference,recipient,p.actor,JSON.stringify(indexes),p.language,recipient).run();
+  const job=await env.DB.prepare('SELECT status,attempts FROM crm_supplier_mail WHERE id=?').bind(key).first();
+  if(!job)return {ok:false,status:429,error:'Límite de correos alcanzado'};
+  if(job.status==='accepted')return {ok:true,duplicate:true};
+  const claim=await env.DB.prepare("UPDATE crm_supplier_mail SET status='sending',attempts=attempts+1,lease_until=datetime('now','+2 minutes'),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('pending','retry','sending') AND attempts<3 AND created_at>=datetime('now','-23 hours') AND (lease_until IS NULL OR lease_until<datetime('now')) AND EXISTS(SELECT 1 FROM reservations r WHERE reference=crm_supplier_mail.reference AND deleted_at IS NULL AND status<>'cancelled' AND payment_status NOT LIKE 'cancelled_%' AND payment_version=? AND items_json=?)").bind(key,row.payment_version,row.items_json).run();
+  if(!claim.meta.changes)return {ok:false,status:409,error:'La reserva cambió, el correo está en proceso o agotó sus intentos'};
+  let status='retry',providerId=null,error='network';
+  try{const resp=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'alsama/supplier/'+key},body:JSON.stringify({from:env.RESEND_FROM||FROM,to:[recipient],cc:[STAFF],...body}),signal:AbortSignal.timeout(10000)});
+   if(resp.ok){const x=await resp.json();if(typeof x.id==='string'&&x.id){status='accepted';providerId=x.id;error=null}else error='invalid_response'}
+   else {error='http_'+resp.status;if(resp.status>=400&&resp.status<500&&![409,429].includes(resp.status))status='failed'}
+  }catch{}
+  await env.DB.prepare('UPDATE crm_supplier_mail SET status=?,provider_id=?,last_error=?,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(status,providerId,error,key).run();
+  if(status!=='accepted')return {ok:false,status:502,error:'No se confirmó el envío al proveedor. Revisa el historial antes de reintentar.'};
+  return {ok:true};
+ }
+
  async sendReservation(p){
   const env=this.env;
   if(!env.RESEND_API_KEY)return {ok:false,status:503,error:'Servicio de correo no configurado'};
