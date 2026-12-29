@@ -72,7 +72,7 @@ const travelServices = [
   {
     title: "Rent a car",
     text: "Flexible vehicles for city, beach and mountain travel.",
-    image: asset("img/gallery/RentACar.webp"),
+    image: asset("img/gallery/RentACar-optimized.webp"),
     imagePosition: "center 35%",
     alt: "Road trip route in Costa Rica",
     to: routes.rentACar,
@@ -102,7 +102,7 @@ const travelServices = [
   {
     title: "Day tours",
     text: "Beach, wildlife, rainforest and adventure days.",
-    image: asset("img/gallery/Day_Tour.webp"),
+    image: asset("img/gallery/Day_Tour-card.webp"),
     alt: "Tortuga Island day tour in Costa Rica",
     to: routes.tours,
     cta: "Day tours",
@@ -145,7 +145,7 @@ const caseStudies = [
     title: "Flexible road trip support",
     outcome: "Vehicle category guidance, hotel zones and tour suggestions for travelers building an independent route.",
     result: "Car + stays + tours",
-    image: asset("img/gallery/RentACar.webp")
+    image: asset("img/gallery/RentACar-optimized.webp")
   }
 ];
 

@@ -373,7 +373,7 @@ export function TravelAssistant() {
         type="button"
         aria-label="Open Alsama chat"
         aria-expanded={open}
-        style={{ "--assistant-avatar": `url(${asset("img/gallery/OsoPerezoso.png")})` }}
+        style={{ "--assistant-avatar": `url(${asset("img/gallery/OsoPerezoso-avatar.webp")})` }}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="assistant-fab__badge">1</span>

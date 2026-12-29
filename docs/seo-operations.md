@@ -17,3 +17,5 @@
 
 ## Design approval
 No global style changes. Header/social icons, homepage content reordering, form field reduction, pricing layout and consent-banner appearance require approval before implementation.
+
+- Performance: use optimized true WebP derivatives for the car image (same full image dimensions), small assistant avatar and day-tour service card. Originals remain in place, and no layout or design changes are applied.
