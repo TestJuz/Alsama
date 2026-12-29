@@ -31,6 +31,8 @@ try{
    const pathname=paths[next++];
    const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
    const page=await ctx.newPage();
+   const pageErrors=[];
+   page.on("pageerror", error => pageErrors.push(error.message));
    try{
     // No external service calls or POSTs from the build. The normal fallback
     // catalog is rendered, explicitly as estimates, and live rates load on visit.
@@ -68,7 +70,7 @@ try{
     const file=path.join(dist,pathname.replace(/^\/+/,""),"index.html");
     await writeFile(file,snapshot.html);
     console.log("Prerendered",pathname,snapshot.text,"characters");
-   }catch(e){failed.push({pathname,error:e.message});console.error("FAILED",pathname,e.message)}
+   }catch(e){failed.push({pathname,error:e.message,pageErrors});console.error("FAILED",pathname,e.message,pageErrors.join(" | "))}
    finally{await ctx.close()}
   }
  }

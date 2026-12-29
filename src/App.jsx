@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useLanguage } from "./context/LanguageContext";
 import { useCart } from "./context/CartContext";
+import { AnalyticsConsent } from "./components/AnalyticsConsent";
 import { applySeo, getRouteSeo } from "./lib/seo";
 import { routes } from "./lib/site";
 import { transportLandings, transportHub, aboutPath } from "./lib/transportLandings";
@@ -79,6 +80,7 @@ export function App() {
   return (
     <Suspense fallback={null}>
       <ScrollManager />
+      <AnalyticsConsent />
       <Routes>
         {["","/es","/fr"].flatMap(prefix=>[transportHub,aboutPath,...transportLandings.map(x=>x.path)].map(path=><Route key={prefix+path} path={prefix+path} element={<TransportLandingPage />} />))}
         <Route path={routes.home} element={<HomePage />} />

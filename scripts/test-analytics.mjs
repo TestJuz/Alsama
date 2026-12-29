@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+const win=new EventTarget();globalThis.window=win;
+globalThis.location=new URL('https://alsamatourscr.com/');
+let storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+const scripts=[];globalThis.document={cookie:'',referrer:'https://www.google.com/search?q=sensitive',createElement:()=>({}),head:{appendChild:s=>scripts.push(s)}};
+const a=await import('../src/lib/analytics.js');
+const seo={canonical:'https://alsamatourscr.com/',title:'Alsama Tours'};
+a.trackPageView(seo);assert.equal(scripts.length,0);
+a.setAnalyticsConsent('denied');a.trackPageView(seo);assert.equal(scripts.length,0);
+a.setAnalyticsConsent('granted');a.trackPageView(seo,'?utm_source=google&email=private@example.com');a.trackPageView(seo,'?utm_source=google&email=private@example.com');
+assert.equal(scripts.length,1);
+const events=()=>win.dataLayer.filter(x=>x[0]==='event');
+assert.equal(events().filter(x=>x[1]==='page_view').length,1);
+assert(!JSON.stringify(win.dataLayer).includes('private@example.com'));
+assert(!JSON.stringify(win.dataLayer).includes('q=sensitive'));
+globalThis.location=new URL('https://alsamatourscr.com/es/tours/');
+a.trackPageView({canonical:location.href,title:'Tours'});
+a.trackLead('reservation_request','WEB-PRIVATE-ID');
+a.trackLead('reservation_request','WEB-PRIVATE-ID');
+a.trackContactClick({target:{closest:()=>({getAttribute:()=> 'https://wa.me/50600000000?text=private'})}});
+assert.equal(events().filter(x=>x[1]==='page_view').length,2);
+assert.equal(events().filter(x=>x[1]==='generate_lead').length,1);
+assert.equal(events().filter(x=>x[1]==='contact_click').length,1);
+const wire=JSON.stringify(win.dataLayer);
+assert(!wire.includes('WEB-PRIVATE-ID'));assert(!wire.includes('50600000000'));
+a.setAnalyticsConsent('denied');a.trackLead('reservation_request','another'); assert.equal(events().filter(x=>x[1]==='generate_lead').length,1);
+assert.equal(win['ga-disable-G-RD3WJ0XHWZ'],true);
+console.log('PASS: opt-in only, route deduplication, sanitized parameters, lead deduplication, revocation')

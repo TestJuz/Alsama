@@ -187,7 +187,7 @@ function withSeo(html, pathname) {
     "x-default": absoluteRouteUrl(localizedPath(basePath, "en"))
   };
 
-  let result = html
+  let result = (basePath === "/" ? html : html.replace(/\s*<link rel="preload" as="image" href="[^"]*" fetchpriority="high" data-home-hero\s*\/?\s*>/, ""))
     .replace(/<html lang="[^"]*">/, `<html lang="${language}">`)
     .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapeHtml(description)}" />`)
@@ -254,6 +254,7 @@ function redirectHtml(html, targetPath) {
   const canonical = absoluteRouteUrl(targetPath);
   const safeTarget = escapeHtml(targetPath);
   return html
+    .replace(/\s*<link rel="preload" as="image" href="[^"]*" fetchpriority="high" data-home-hero\s*\/?\s*>/, "")
     .replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex, follow" />')
     .replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${canonical}" />`)
     .replace("</head>", `    <meta http-equiv="refresh" content="0; url=${safeTarget}" />
@@ -277,6 +278,16 @@ async function writeLegacyRedirectEntrypoints() {
     ["/tours/SanJose/", "/tours/san-jose/"],
     ["/tours/Jaco/", "/tours/jaco/"]
   ]);
+
+  // These tours were removed from the live catalogue. Keep old links useful
+  // without publishing non-bookable products as indexable pages.
+  const retiredJacoTours = ["sea-kayak-snorkel-tour","canyoning-tour","extreme-adrenaline-5-in-1","poas-volcano-la-paz-waterfall","safari-adventure","horseback-riding-waterfalls"];
+  for (const slug of retiredJacoTours) {
+    redirects.set(`/trip/${slug}/`, "/tours/jaco/");
+    for (const prefix of ["", "/es", "/fr"]) {
+      redirects.set(`${prefix}/tours/${slug}/`, `${prefix}/tours/jaco/`);
+    }
+  }
 
   canonicalPaths
     .filter((pathname) => /^\/tours\/[^/]+\/$/.test(pathname))

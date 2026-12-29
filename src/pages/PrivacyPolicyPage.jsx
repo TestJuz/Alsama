@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { SiteLayout } from "../components/SiteLayout";
+import { AnalyticsSettingsButton } from "../components/AnalyticsConsent";
 import { useLanguage } from "../context/LanguageContext";
 import { homeLinks, routes } from "../lib/site";
 
@@ -7,7 +8,7 @@ const policyContent = {
   en: {
     title: "Privacy Policy",
     back: "Back to home",
-    updated: "Last updated: December 8, 2026",
+    updated: "Last updated: December 28, 2026",
     intro:
       "This policy explains how Alsama Tours collects and uses information when you visit this website, contact us, request a reservation, build a trip cart or ask for tours, hotels, transport, shuttle service or car rental support.",
     sections: [
@@ -38,7 +39,7 @@ const policyContent = {
       {
         heading: "Sharing information",
         body: [
-          "We share information only as reasonably needed to operate the website, respond to you, complete reservations or protect the business. This can include service providers such as Cloudflare for website infrastructure and analytics, Resend for reservation emails, WhatsApp when you choose to message us, map or route providers, hosting providers, email services, hotels, tour suppliers, transport companies, rental car partners, payment processors, professional advisers or public authorities when required by law.",
+          "We share information only as reasonably needed to operate the website, respond to you, complete reservations or protect the business. This can include service providers such as Cloudflare for website infrastructure and analytics, Google Analytics (with your permission), Resend for reservation emails, WhatsApp when you choose to message us, map or route providers, hosting providers, email services, hotels, tour suppliers, transport companies, rental car partners, payment processors, professional advisers or public authorities when required by law.",
           "Third-party websites and services have their own privacy practices. Their policies apply when you leave our site, open WhatsApp, use a payment link, interact with maps or complete a booking with a supplier."
         ]
       },
@@ -46,7 +47,7 @@ const policyContent = {
         heading: "Cookies and local storage",
         body: [
           "The site may use cookies, similar technologies or browser storage for normal functions such as saving your language choice, keeping your trip cart available on your device, loading maps, measuring basic site performance and preventing misuse.",
-          "We use Cloudflare Web Analytics to measure aggregate page views, referral sources and site performance. It does not use cookies to track visitors. We do not transmit the contents of reservation forms or cart details through this analytics integration."
+          "We use Cloudflare Web Analytics to measure aggregate page views, referral sources and site performance without tracking cookies. If you accept optional Google Analytics cookies, Google Analytics 4 also measures visits, navigation and contact or reservation-request events. We do not send form contents, cart details or reservation identifiers to analytics. Advertising personalization and Google Signals are disabled in our website integration. To withdraw consent at any time, use the analytics preferences button below."
         ]
       },
       {
@@ -78,7 +79,7 @@ const policyContent = {
   es: {
     title: "Politica de privacidad",
     back: "Volver al inicio",
-    updated: "Última actualización: 8 de diciembre de 2026",
+    updated: "Última actualización: 28 de diciembre de 2026",
     intro:
       "Esta politica explica como Alsama Tours recopila y usa informacion cuando visitas este sitio web, nos contactas, solicitas una reserva, armas un carrito de viaje o preguntas por tours, hoteles, transporte, shuttle o alquiler de autos.",
     sections: [
@@ -109,7 +110,7 @@ const policyContent = {
       {
         heading: "Con quien compartimos informacion",
         body: [
-          "Compartimos informacion solo cuando es razonablemente necesario para operar el sitio, responderte, completar reservas o proteger el negocio. Esto puede incluir proveedores como Cloudflare para infraestructura web y analítica, Resend para correos de reserva, WhatsApp cuando decides escribirnos, proveedores de mapas o rutas, hosting, servicios de correo, hoteles, operadores de tours, empresas de transporte, rent-a-car, procesadores de pago, asesores profesionales o autoridades publicas cuando la ley lo requiera.",
+          "Compartimos informacion solo cuando es razonablemente necesario para operar el sitio, responderte, completar reservas o proteger el negocio. Esto puede incluir proveedores como Cloudflare para infraestructura web y analítica, Google Analytics (con tu permiso), Resend para correos de reserva, WhatsApp cuando decides escribirnos, proveedores de mapas o rutas, hosting, servicios de correo, hoteles, operadores de tours, empresas de transporte, rent-a-car, procesadores de pago, asesores profesionales o autoridades publicas cuando la ley lo requiera.",
           "Los sitios y servicios de terceros tienen sus propias practicas de privacidad. Sus politicas aplican cuando sales de nuestro sitio, abres WhatsApp, usas un enlace de pago, interactuas con mapas o completas una reserva con un proveedor."
         ]
       },
@@ -117,7 +118,7 @@ const policyContent = {
         heading: "Cookies y almacenamiento local",
         body: [
           "El sitio puede usar cookies, tecnologias similares o almacenamiento del navegador para funciones normales como guardar tu idioma, mantener disponible tu carrito de viaje en tu dispositivo, cargar mapas, medir funcionamiento basico del sitio y prevenir usos indebidos.",
-          "Utilizamos Cloudflare Web Analytics para medir visitas, fuentes de tráfico y rendimiento de forma agregada, sin cookies de seguimiento. Esta integración no envía el contenido de los formularios de reserva ni los detalles del carrito."
+          "Utilizamos Cloudflare Web Analytics para medir visitas, fuentes de tráfico y rendimiento de forma agregada, sin cookies de seguimiento. Si aceptas las cookies opcionales de Google Analytics, Google Analytics 4 también mide visitas, navegación y eventos de contacto o solicitud de reserva. No enviamos contenido de formularios, detalles del carrito ni identificadores de reserva a la analítica. La personalización publicitaria y Google Signals están deshabilitados en la integración de la web. Puedes retirar tu consentimiento en cualquier momento mediante el botón de preferencias de analítica."
         ]
       },
       {
@@ -149,7 +150,7 @@ const policyContent = {
   fr: {
     title: "Politique de confidentialite",
     back: "Retour a l'accueil",
-    updated: "Dernière mise à jour : 8 décembre 2026",
+    updated: "Dernière mise à jour : 28 décembre 2026",
     intro:
       "Cette politique explique comment Alsama Tours collecte et utilise les informations lorsque vous visitez ce site, nous contactez, demandez une reservation, creez un panier de voyage ou demandez de l'aide pour des excursions, hotels, transports, navettes ou locations de voiture.",
     sections: [
@@ -180,7 +181,7 @@ const policyContent = {
       {
         heading: "Partage des informations",
         body: [
-          "Nous partageons les informations seulement lorsque cela est raisonnablement necessaire pour exploiter le site, vous repondre, finaliser des reservations ou proteger l'entreprise. Cela peut inclure Cloudflare pour l’infrastructure web et les statistiques, Resend pour les e-mails de réservation, WhatsApp lorsque vous choisissez de nous ecrire, des fournisseurs de cartes ou d'itineraires, l'hebergement, les services e-mail, hotels, operateurs d'excursions, transporteurs, partenaires de location, processeurs de paiement, conseillers professionnels ou autorites publiques lorsque la loi l'exige.",
+          "Nous partageons les informations seulement lorsque cela est raisonnablement necessaire pour exploiter le site, vous repondre, finaliser des reservations ou proteger l'entreprise. Cela peut inclure Cloudflare pour l’infrastructure web et les statistiques, Google Analytics (avec votre accord), Resend pour les e-mails de réservation, WhatsApp lorsque vous choisissez de nous ecrire, des fournisseurs de cartes ou d'itineraires, l'hebergement, les services e-mail, hotels, operateurs d'excursions, transporteurs, partenaires de location, processeurs de paiement, conseillers professionnels ou autorites publiques lorsque la loi l'exige.",
           "Les sites et services tiers ont leurs propres pratiques de confidentialite. Leurs politiques s'appliquent lorsque vous quittez notre site, ouvrez WhatsApp, utilisez un lien de paiement, interagissez avec des cartes ou finalisez une reservation avec un fournisseur."
         ]
       },
@@ -188,7 +189,7 @@ const policyContent = {
         heading: "Cookies et stockage local",
         body: [
           "Le site peut utiliser des cookies, technologies similaires ou stockage du navigateur pour des fonctions normales, comme conserver votre choix de langue, garder votre panier disponible sur votre appareil, charger les cartes, mesurer le fonctionnement de base du site et prevenir les abus.",
-          "Nous utilisons Cloudflare Web Analytics pour mesurer les visites, les sources de trafic et les performances de façon agrégée, sans cookies de suivi. Cette intégration ne transmet pas le contenu des formulaires de réservation ni les détails du panier."
+          "Nous utilisons Cloudflare Web Analytics pour mesurer les visites, les sources de trafic et les performances de façon agrégée, sans cookies de suivi. Si vous acceptez les cookies facultatifs de Google Analytics, Google Analytics 4 mesure aussi les visites, la navigation et les événements de contact ou de demande de réservation. Nous ne transmettons pas le contenu des formulaires, les détails des paniers ni les identifiants de réservation aux outils de mesure. La personnalisation publicitaire et Google Signals sont désactivés dans notre intégration. Vous pouvez retirer votre consentement à tout moment grâce au bouton de préférences de mesure."
         ]
       },
       {
@@ -262,6 +263,7 @@ export function PrivacyPolicyPage() {
 
         <div className="container privacy-content">
           {content.sections.map(renderSection)}
+          <AnalyticsSettingsButton language={language} />
         </div>
       </main>
     </SiteLayout>

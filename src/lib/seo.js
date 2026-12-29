@@ -13,12 +13,30 @@ const pageSeo = {
   },
   shuttle: {
     path: routes.shuttle,
-    description: "Book shared shuttle routes between Costa Rica airports, hotels, beaches and popular destinations with local travel support.",
+    title: {
+      en: "Costa Rica Shared Shuttles & Airport Transfers | Alsama Tours",
+      es: "Shuttles en Costa Rica y traslados SJO | Alsama Tours",
+      fr: "Navettes et transferts aéroport au Costa Rica | Alsama Tours"
+    },
+    description: {
+      en: "Book shared shuttles from San José and SJO Airport to Jacó, Manuel Antonio, La Fortuna and Monteverde. Compare routes and request pickup details.",
+      es: "Reserva shuttles desde San José y el aeropuerto SJO hacia Jacó, Manuel Antonio, La Fortuna y Monteverde. Consulta rutas y puntos de recogida.",
+      fr: "Réservez des navettes depuis San José et l'aéroport SJO vers Jacó, Manuel Antonio, La Fortuna et Monteverde. Comparez les trajets et prises en charge."
+    },
     image: "img/hero/3.webp"
   },
   privateTransport: {
     path: routes.privateTransport,
-    description: "Compare private transport routes from San Jose and Jaco for families, groups, airport pickups and custom Costa Rica itineraries.",
+    title: {
+      en: "Costa Rica Private Transfers & SJO Airport Pickup | Alsama Tours",
+      es: "Transporte privado en Costa Rica y Aeropuerto SJO | Alsama Tours",
+      fr: "Transferts privés et aéroport SJO au Costa Rica | Alsama Tours"
+    },
+    description: {
+      en: "Request door-to-door private transfers from SJO, San José or Jacó to La Fortuna, Manuel Antonio and Monteverde. Compare routes for families and groups.",
+      es: "Cotiza transporte privado puerta a puerta desde SJO, San José o Jacó a La Fortuna, Manuel Antonio y Monteverde. Traslados para familias y grupos.",
+      fr: "Demandez un transfert privé depuis SJO, San José ou Jacó vers La Fortuna, Manuel Antonio et Monteverde, pour familles et groupes."
+    },
     image: "img/tours/sj/Manuel_Antonio/1.webp"
   },
   rentACar: {
@@ -97,14 +115,14 @@ const pageSeo = {
   arenalDestination: {
     path: routes.arenalDestination,
     title: {
-      en: "Arenal Volcano & La Fortuna Tours | Alsama Tours",
-      es: "Tours al Volcán Arenal y La Fortuna | Alsama Tours",
-      fr: "Excursions au volcan Arenal et à La Fortuna | Alsama Tours"
+      en: "Arenal Volcano & Hot Springs Tours from San José | Alsama Tours",
+      es: "Tours al Volcán Arenal y aguas termales desde San José | Alsama Tours",
+      fr: "Volcan Arenal et sources chaudes depuis San José | Alsama Tours"
     },
     description: {
-      en: "Explore Arenal Volcano and La Fortuna tours with scenic routes, volcano viewpoints, hot springs and options from San Jose.",
-      es: "Explora tours al Volcán Arenal y La Fortuna con rutas escénicas, miradores, aguas termales y opciones desde San José.",
-      fr: "Découvrez Arenal et La Fortuna avec routes panoramiques, vues sur le volcan, sources chaudes et options depuis San José."
+      en: "Explore a 13-hour Arenal Volcano and hot springs tour from San José, including scenic viewpoints and La Fortuna. Request dates and pickup information.",
+      es: "Tour de 13 horas desde San José al Volcán Arenal, La Fortuna y aguas termales. Consulta fechas disponibles, inclusiones y puntos de recogida.",
+      fr: "Excursion de 13 heures depuis San José au volcan Arenal, à La Fortuna et aux sources chaudes. Demandez les dates et la prise en charge."
     },
     image: "img/tours/sj/Arenal_Volcano_and_Hot_Springs/Arenal.webp"
   },
@@ -210,8 +228,10 @@ export function getRouteSeo(pathname, language = "en") {
     const tour = findTourBySlug(basePath.slice(tourPrefix.length));
     if (tour) {
       const origin= tour.origin==="jaco"?"Jacó":"San José";
-      const title = ({en:`${translateText(tour.title,language)} Tour from ${origin}`,es:`${translateText(tour.title,language)} desde ${origin}`,fr:`${translateText(tour.title,language)} depuis ${origin}`})[language]+" | "+siteName;
-      const description = localizedDescription(`Book ${tour.title} from ${tour.originLabel}. ${tour.excerpt}`, language);
+      const tourTitle = translateText(tour.title,language);
+      const title = ({en:`${tourTitle}${/\btour\b/i.test(tourTitle) ? "" : " Tour"} from ${origin}`,es:`${tourTitle} desde ${origin}`,fr:`${tourTitle} depuis ${origin}`})[language]+" | "+siteName;
+      const excerpt = translateText(tour.excerpt, language);
+      const description = localizedDescription(({en:`Book ${tourTitle} from ${origin}, Costa Rica. ${excerpt}`,es:`Reserva ${tourTitle} desde ${origin}, Costa Rica. ${excerpt}`,fr:`Réservez ${tourTitle} depuis ${origin}, Costa Rica. ${excerpt}`})[language] || excerpt, "en");
       return {
         title,
         description,

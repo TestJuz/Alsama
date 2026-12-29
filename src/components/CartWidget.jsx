@@ -1,5 +1,6 @@
 import { Mail, Pencil, Phone, Send, ShoppingCart, Trash2, User, X } from "lucide-react";
 import { useState, useRef } from "react";
+import { trackLead } from "../lib/analytics";
 import { useNavigate } from "react-router-dom";
 import { routes } from "../lib/site";
 import { useLanguage } from "../context/LanguageContext";
@@ -237,6 +238,7 @@ export function CartWidget() {
     try {
       if(data.get('consent')!=='on')throw Error('Consent required');
       const receipt = await sendWebRequest(buildWebRequest({items,name:fullName,email,phone,whatsapp:hasWhatsApp,national:isCostaRicanNational,language:data.get('email_language')==='es'?'es':'en'}),reservationRef);
+      trackLead("reservation_request", receipt.reference);
 
       form.reset();
       setRequestNational("no");

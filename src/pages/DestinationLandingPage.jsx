@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ContactForm } from "../components/ContactForm";
 import { SiteLayout } from "../components/SiteLayout";
 import { useLanguage } from "../context/LanguageContext";
+import { tourImageAlt } from "../lib/imageAlt";
 import { asset, getAllTours, getTourDetailPath, localizePath, routes, stripLanguagePrefix } from "../lib/site";
 
 const landingPages = {
@@ -140,7 +141,7 @@ const landingPages = {
         eyebrow: "Arenal & La Fortuna",
         title: "Arenal Volcano and La Fortuna Tours",
         intro: "Explore Arenal and La Fortuna with volcano viewpoints, hot springs and scenic routes from Costa Rica's Central Valley.",
-        body: "Arenal is one of Costa Rica's best-known inland destinations. Travelers often combine volcano views, hot springs, nature and stops in traditional towns on a full-day route from San Jose.",
+        body: "Our 13-hour Arenal Volcano and Hot Springs day tour from San José combines volcano viewpoints, Sarchí and time in the thermal waters near La Fortuna. If you are staying overnight in La Fortuna, ask about a shared shuttle or a private transfer instead of a same-day return. Check the tour details for inclusions and pickup information.",
         cta: "Plan an Arenal trip",
         faq: [
           ["Can I visit Arenal from San Jose?", "Yes. Full-day routes can connect San Jose with the Arenal and La Fortuna area, although driving times make it a long excursion."],
@@ -152,7 +153,7 @@ const landingPages = {
         eyebrow: "Arenal y La Fortuna",
         title: "Tours al Volcán Arenal y La Fortuna",
         intro: "Explora Arenal y La Fortuna con miradores del volcán, aguas termales y rutas escénicas desde el Valle Central.",
-        body: "Arenal es uno de los destinos interiores más conocidos de Costa Rica. Es común combinar vistas del volcán, aguas termales, naturaleza y pueblos tradicionales en una ruta de día completo desde San José.",
+        body: "Nuestro tour de 13 horas al Volcán Arenal y aguas termales desde San José combina miradores del volcán, Sarchí y tiempo en las aguas termales cerca de La Fortuna. Si te hospedas en La Fortuna, consulta por un shuttle compartido o traslado privado en lugar de regresar el mismo día. Revisa los detalles del tour para confirmar inclusiones y recogida.",
         cta: "Planear un viaje a Arenal",
         faq: [
           ["¿Puedo visitar Arenal desde San José?", "Sí. Hay rutas de día completo desde San José hacia Arenal y La Fortuna, aunque el tiempo de carretera hace que sea una excursión larga."],
@@ -164,7 +165,7 @@ const landingPages = {
         eyebrow: "Arenal & La Fortuna",
         title: "Excursions au volcan Arenal et à La Fortuna",
         intro: "Découvrez Arenal et La Fortuna avec vues sur le volcan, sources chaudes et itinéraires panoramiques depuis la Vallée centrale.",
-        body: "Arenal est l'une des destinations intérieures les plus connues du Costa Rica. Les voyageurs combinent souvent vues sur le volcan, sources chaudes, nature et villages traditionnels lors d'une longue journée depuis San José.",
+        body: "Notre excursion de 13 heures au volcan Arenal et aux sources chaudes depuis San José combine des points de vue sur le volcan, Sarchí et une pause dans les eaux thermales près de La Fortuna. Si vous séjournez à La Fortuna, demandez une navette partagée ou un transfert privé plutôt qu'un retour le jour même. Consultez les inclusions et la prise en charge de l'excursion.",
         cta: "Planifier Arenal",
         faq: [
           ["Puis-je visiter Arenal depuis San José ?", "Oui. Des itinéraires à la journée relient San José à Arenal et La Fortuna, mais les temps de route rendent la journée longue."],
@@ -238,7 +239,7 @@ export function DestinationLandingPage() {
                       <div><span className="muted">{t(tour.durationText)}</span></div>
                       <div className="price">{formatUSD(tour.price)}</div>
                     </div>
-                    <Link className="btn btn--primary" to={localize(getTourDetailPath(tour))}>
+                    <Link className="btn btn--primary" to={localize(getTourDetailPath(tour))} aria-label={language === "es" ? `Ver ${t(tour.title)}` : language === "fr" ? `Voir ${t(tour.title)}` : `View ${t(tour.title)}`}>
                       {language === "es" ? "Ver tour" : language === "fr" ? "Voir l'excursion" : "View tour"}
                     </Link>
                   </div>

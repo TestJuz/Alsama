@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { trackLead } from "../lib/analytics";
 import { buildWebRequest, sendWebRequest, requestLinkError } from "../lib/webReservations";
 import { useNavigate } from "react-router-dom";
 import { Mail, MessageSquareText, Phone, Send, User } from "lucide-react";
@@ -35,6 +36,7 @@ export function ContactForm({ title = "Contact", text, placeholder, buttonLabel 
       if(data.get('consent')!=='on')throw Error('Consent required');
       const receipt = await sendWebRequest(buildWebRequest({items,name,email,phone,whatsapp:hasWhatsApp,language:data.get('email_language')==='es'?'es':'en',message}),reservationRef);
 
+      trackLead(count ? "reservation_request" : "contact_inquiry", receipt.reference);
       setHint("Thanks. Your request was sent to Alsama Tours.");
       form.reset();
       if (count) clearCart();

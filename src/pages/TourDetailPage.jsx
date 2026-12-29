@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, CalendarDays, Camera, CheckCircle2, Clock, MapPin, Sparkles, Ticket, WalletCards } from "lucide-react";
 import { A11y, Autoplay, Navigation, Pagination } from "swiper/modules";
@@ -112,12 +112,6 @@ export function TourDetailPage() {
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [activeTourSlug]);
-
-  useEffect(() => {
-    if (tour) {
-      document.title = `${t(tour.title)} | Alsama Tours`;
-    }
-  }, [language, t, tour]);
 
   if (!tour) {
     return <Navigate replace to={localize(routes.tours)} />;
