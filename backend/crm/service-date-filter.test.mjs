@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import {readFileSync} from 'node:fs';
 import worker from './worker.js';
 
 const origin='https://alsama-crm.alsama-digital-id.workers.dev';
@@ -16,6 +17,7 @@ function fixture(){
  add.run('R6','Fede','2026-12-02T07:00:00Z','paid',JSON.stringify([1,'string',{date:'2026-11-31'}]));
  add.run('R7','Gabi','2026-12-02T07:00:00Z','paid',JSON.stringify({x:{date:'2026-12-02'}}));
  sqlite.exec('ALTER TABLE reservations ADD COLUMN deleted_at TEXT');
+ sqlite.exec(readFileSync(new URL('./vendor-invoices-migration.sql',import.meta.url),'utf8'));
  const DB={prepare(query){const stmt=sqlite.prepare(query);const wrap=args=>({first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),bind:(...next)=>wrap(next)});return wrap([])}};
  const env={DB,ACCESS_AUD:'fixture',ADMIN_EMAILS:'owner@example.invalid'};
  const ctx={access:{aud:'fixture',getIdentity:async()=>({email:'owner@example.invalid'})}};

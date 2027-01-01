@@ -19,6 +19,7 @@ function setup(){
  add.run('WEB-001','confirmed','paid',items);add.run('CRM-002','pending','pending_payment',items);add.run('CRM-003','cancelled','pending_payment',items);
  sql.exec(readFileSync(new URL('./vendor-invoices-migration.sql',import.meta.url),'utf8'));
  sql.exec(readFileSync(new URL('./vendor-invoices-migration.sql',import.meta.url),'utf8'));
+ sql.exec(readFileSync(new URL('./client-invoice-amount-migration.sql',import.meta.url),'utf8'));
  const DB={prepare(q){const s=sql.prepare(q);return {bind:(...a)=>({first:async()=>s.get(...a),all:async()=>({results:s.all(...a)}),run:async()=>({meta:s.run(...a)})})}}};
  const env={DB,ACCESS_AUD:'test',ADMIN_EMAILS:admin};
  function ctx(email){return email?{access:{aud:'test',getIdentity:async()=>({email})}}:{}}
@@ -64,4 +65,22 @@ test('manual services, validations, roles, optimistic versions and filtered nati
  assert.match(buf.toString('utf8'),/Traslado extra 🐢/);assert.match(buf.toString('utf8'),/000007/);
  assert.doesNotMatch(buf.toString('utf8'),/>Kayak</);
  if(process.env.VENDOR_DEMO_XLSX)writeFileSync(process.env.VENDOR_DEMO_XLSX,buf);
+});
+
+test('actual OTA sale amount is independently editable, supports zero and exports currency',async()=>{
+ const {get,save,sql}=setup();
+ const d=data({client_amount_cents:23456,client_currency:'USD'});
+ assert.equal((await save(d)).status,201);
+ let row=(await (await get('supplier=paid')).json()).rows[0];
+ assert.equal(row.client_amount_cents,23456);assert.equal(row.client_currency,'USD');
+ assert.equal(row.estimated_usd,160);assert.equal(row.amount_cents,825000);
+ assert.equal((await save({...d,version:0,client_amount_cents:-1})).status,400);
+ assert.equal((await save({...d,version:0,client_currency:'EUR'})).status,400);
+ assert.equal((await save({...d,version:0,client_amount_cents:0,client_currency:'CRC'})).status,200);
+ row=(await (await get('supplier=paid')).json()).rows[0];assert.equal(row.client_amount_cents,0);assert.equal(row.client_currency,'CRC');
+ const legacy=data({version:1,amount_cents:900000});assert.equal((await save(legacy)).status,200);
+ row=(await (await get('supplier=paid')).json()).rows[0];assert.equal(row.client_amount_cents,0);assert.equal(row.amount_cents,900000);
+ const book=Buffer.from(await(await get('supplier=paid&format=xlsx')).arrayBuffer()).toString('utf8');assert.match(book,/Monto real de venta/);assert.match(book,/Moneda de venta/);
+ assert.equal((await save({...d,version:2,client_amount_cents:null,client_currency:null})).status,200);
+ assert.equal(sql.prepare('SELECT client_amount_cents FROM crm_vendor_invoices').get().client_amount_cents,null);
 });

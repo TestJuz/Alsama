@@ -124,6 +124,8 @@ export default {scheduled(controller,env,ctx){
  let items;try{items=p.selected_items.split('\n').map(s=>JSON.parse(s))}catch{return response({success:false,code:'INVALID'},400)}
  if(!items.length||items.length>30||items.some(x=>!x||!clean(x.service,200)||!['tours','shuttles','private','hotels','cars','promotion',...(web?['inquiry']:[])].includes(x.category)||(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&!(web&&!x.date))))return response({success:false,code:'INVALID'},400);
  if([name,phone,staff].some(hasPublicLink)||items.some(i=>['service','note','pickup','dropoff','room','coverage','variant','time','end'].some(k=>hasPublicLink(i[k]))))return response({success:false,code:'LINK_NOT_ALLOWED'},400);
+ // Supplier-only notes are staff-authored; public/kiosk submissions cannot set them.
+ items=items.map(({supplier_note,...item})=>item);
  if(web){items=items.map(i=>({service:clean(i.service,200),category:i.category,date:clean(i.date,10),end:clean(i.end,10),time:clean(i.time,10),pickup:clean(i.pickup,120),dropoff:clean(i.dropoff,120),room:clean(i.room,120),coverage:clean(i.coverage,40),note:clean(i.note,1500),adults:Math.min(99,Math.max(0,Number(i.adults)||0)),children:Math.min(99,Math.max(0,Number(i.children)||0)),quantity:Math.min(99,Math.max(1,Number(i.quantity)||1)),quotation:i.quotation===true,estimated_usd:typeof i.estimated_usd==='number'&&Number.isFinite(i.estimated_usd)&&i.estimated_usd>=0&&i.estimated_usd<=100000000?i.estimated_usd:null}));}
  const estimate={subtotal:clean(p.subtotal,40),discount:clean(p.national_discount_amount,40),fees:clean(p.taxes_and_platform_15_5_percent,40),total:clean(p.estimated_total,40),pending:p.pending_prices==='Yes',verified:false};
  const normalized=[ref,lang,name,email,phone,p.whatsapp_on_this_number==='yes'?1:0,p.reception_assisted==='yes'?1:0,p.reception_assisted==='yes'?staff:null,p.costa_rican_national==='yes'?1:0,JSON.stringify(items),JSON.stringify(estimate)];
@@ -176,7 +178,9 @@ function recordedPaymentEmail(row){
 }
 const supplierEmailOk = v => typeof v==='string' && v.length<=254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(v);
 const supplierIndexesOk = v => Array.isArray(v)&&v.length>0&&v.length<=30&&v.every(n=>Number.isSafeInteger(n)&&n>=0&&n<30)&&new Set(v).size===v.length;
-const supplierWords = (v,n=200) => labelText(String(v??'').replace(/(?:[$₡€£]|\b(?:USD|CRC|EUR|GBP)\b)\s*[\d.,]+|[\d.,]+\s*(?:[$₡€£]|\b(?:USD|CRC|EUR|GBP|dólares|colones)\b)/gi,'').replace(/\b(?:precio|price|tarifa|total|descuento|discount)\s*[:=]?\s*[\d.,]+/gi,''),n);
+const removeSupplierPrices=v=>String(v??'').replace(/(?:[$₡€£]|\b(?:USD|CRC|EUR|GBP)\b)\s*[\d.,]+|[\d.,]+\s*(?:[$₡€£]|\b(?:USD|CRC|EUR|GBP|dólares|colones)\b)/gi,'').replace(/\b(?:precio|price|tarifa|total|descuento|discount)\s*[:=]?\s*[\d.,]+/gi,'');
+const supplierWords=(v,n=200)=>labelText(removeSupplierPrices(v),n);
+const supplierNote=v=>removeSupplierPrices(v).normalize('NFC').replace(/[\u0000-\u001F\u007F-\u009F]/g,' ').replace(/\s+/g,' ').trim().slice(0,500);
 function supplierRows(row,items,lang){
  const es=lang==='es', fields=[];
  const add=(a,b,v)=>{if(v!==''&&v!=null&&v!=='—')fields.push([es?a:b,String(v)])};
@@ -191,6 +195,7 @@ function supplierRows(row,items,lang){
   field('Recogida / hotel','Pickup / hotel',supplierWords(i.pickup,120));field('Destino / devolución','Destination / return',supplierWords(i.dropoff,120));
   field('Habitación','Room',supplierWords(i.room,120));
   field('Cobertura','Coverage',({seguro_basico:es?'Seguro básico':'Basic insurance',full_cover:es?'Cobertura completa':'Full coverage'})[i.coverage]||'');
+  field('Notas para el proveedor','Supplier notes',supplierNote(i.supplier_note));
   return {title:supplierWords(i.service,200)|| (es?'Servicio':'Service'),rows};
  });
  return {fields,groups,heading:es?'Solicitud de reserva para proveedor':'Supplier reservation request',intro:es?'Por favor, verifica disponibilidad y confirma los servicios solicitados con Alsama Tours.':'Please verify availability and confirm the requested services with Alsama Tours.'};
@@ -267,27 +272,40 @@ function supplierPdf(data){
  for(let i=0;i<data.groups.length;i++){
   const group=data.groups[i];const title=wrap(group.title,bodyW-70,15,true),titleH=22+title.length*19;
   const rows=[];const colW=(bodyW-46)/2;
-  for(let j=0;j<group.rows.length;j+=2){
-   const pair=group.rows.slice(j,j+2).map(([label,value])=>({label,values:wrap(value,colW-8,11.5,true)}));
+  const normal=group.rows.filter(([label])=>!['Notas para el proveedor','Supplier notes'].includes(label));
+  for(let j=0;j<normal.length;j+=2){
+   const pair=normal.slice(j,j+2).map(([label,value])=>({label,values:wrap(value,colW-8,11.5,true)}));
    rows.push({pair,h:24+Math.max(...pair.map(p=>p.values.length))*15});
   }
-  const cardH=titleH+12+rows.reduce((n,r)=>n+r.h,0)+5;
-  if(y+cardH>727&&y>200)newPage(false);
-  const top=y;rect(margin,top,bodyW,cardH,C.white,C.border);rect(margin,top,bodyW,titleH,C.mint,C.border);
-  rect(margin+12,top+12,31,25,C.forest);
-  text(margin+18,top+17,String(i+1).padStart(2,'0'),11,true,C.white);
-  textLines(margin+55,top+10,title,15,true,C.forest,19);
-  let rowY=top+titleH+10;
-  for(const r of rows){
-   for(const [col,p] of r.pair.entries()){
-    const x=margin+16+col*(colW+14);
-    text(x,rowY,p.label.toUpperCase(),8.5,true,C.muted);
-    textLines(x,rowY+13,p.values,11.5,true,C.ink,15);
-   }
-   rowY+=r.h;
-   if(rowY<top+cardH-12)line(margin+16,rowY-4,W-margin-16);
+  for(const [label,value] of group.rows.filter(([label])=>['Notas para el proveedor','Supplier notes'].includes(label))){
+   const values=wrap(value,bodyW-38,11.5,true);
+   for(let j=0;j<values.length;j+=12){const lines=values.slice(j,j+12);rows.push({pair:[{label:j?label+(es?' (continuación)':' (continued)'):label,values:lines}],h:24+lines.length*15})}
   }
-  y+=cardH+15;
+  let remaining=rows.slice();
+  do {
+   const minH=titleH+17+(remaining[0]?.h||0);
+   if(y+minH>727)newPage(false);
+   const chunk=[];let cardH=titleH+17;
+   while(remaining.length&&y+cardH+remaining[0].h<=727){const next=remaining.shift();chunk.push(next);cardH+=next.h;}
+   // A bounded row always fits below a fresh header.
+   if(!chunk.length&&remaining.length){const next=remaining.shift();chunk.push(next);cardH+=next.h}
+   const top=y;rect(margin,top,bodyW,cardH,C.white,C.border);rect(margin,top,bodyW,titleH,C.mint,C.border);
+   rect(margin+12,top+12,31,25,C.forest);
+   text(margin+18,top+17,String(i+1).padStart(2,'0'),11,true,C.white);
+   textLines(margin+55,top+10,title,15,true,C.forest,19);
+   let rowY=top+titleH+10;
+   for(const r of chunk){
+    for(const [col,p] of r.pair.entries()){
+     const x=margin+16+col*(colW+14);
+     text(x,rowY,p.label.toUpperCase(),8.5,true,C.muted);
+     textLines(x,rowY+13,p.values,11.5,true,C.ink,15);
+    }
+    rowY+=r.h;
+    if(rowY<top+cardH-12)line(margin+16,rowY-4,W-margin-16);
+   }
+   y+=cardH+15;
+   if(remaining.length)newPage(false);
+  }while(remaining.length);
  }
  if(content.length)pages.push(content);
  // Classic PDF 1.4, with standard fonts and a JPEG XObject encoded as ASCII hex.
@@ -365,7 +383,7 @@ export class CrmMailer extends WorkerEntrypoint {
   let items,estimate;try{items=JSON.parse(row.items_json);estimate=JSON.parse(row.estimate_json)}catch{}
   const priced=Array.isArray(items)&&items.length&&!items.some(i=>!i||i.category==='inquiry'||i.quotation===true||typeof i.estimated_usd!=='number'||!Number.isFinite(i.estimated_usd)||i.estimated_usd<0)&&estimate&&!estimate.pending&&usd(estimate.total,row.language,'INVALID')!=='INVALID';
   if(!priced&&!automaticReceipt)return {ok:false,status:409,error:'Hay servicios por cotizar o importes pendientes. Confirma las tarifas antes de enviar la reserva.'};
-  const kind=paid?'confirmed':'pending',linkHash=automaticReceipt?'payment-receipt':link?await digest(link):'',key=await digest(JSON.stringify(automaticReceipt?[row.reference,linkHash]:[row.reference,recipient,kind,linkHash,row.full_name,row.phone,row.items_json,row.estimate_json,row.language,paid?row.payment_method:'']));
+  const kind=paid?'confirmed':'pending',linkHash=automaticReceipt?'payment-receipt':link?await digest(link):'',key=await digest(JSON.stringify(automaticReceipt?[row.reference,linkHash]:[row.reference,recipient,kind,linkHash,row.full_name,row.phone,JSON.stringify(items.map(({supplier_note,...item})=>item)),row.estimate_json,row.language,paid?row.payment_method:'']));
   await env.DB.prepare("INSERT INTO crm_reservation_mail(id,reference,recipient,actor,kind,link_hash) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM crm_reservation_mail WHERE created_at>=datetime('now','-1 day'))+(SELECT COUNT(*) FROM reservation_email_outbox WHERE created_at>=datetime('now','-1 day'))<90 AND (SELECT COUNT(*) FROM crm_reservation_mail WHERE recipient=? AND created_at>=datetime('now','-1 day'))<4 ON CONFLICT(id) DO NOTHING").bind(key,row.reference,recipient,p.actor,kind,linkHash,recipient).run();
   const job=await env.DB.prepare('SELECT status,attempts FROM crm_reservation_mail WHERE id=?').bind(key).first();
   if(!job)return {ok:false,status:429,error:'Límite diario de correos alcanzado'};
