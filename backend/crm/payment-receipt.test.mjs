@@ -61,3 +61,16 @@ test('existing paid reservations never send retroactively',async(t)=>{
  assert.equal((await f.request('payment-receipt',{version:1})).status,404);
  assert.equal(proxy.mock.calls.length,0);
 });
+
+test('payment to driver is paid for the reservation, recorded separately in audit and does not resend receipt',async(t)=>{
+ let sends=0;t.mock.method(globalThis,'fetch',async()=>{sends++;return Response.json({id:'mock'})});
+ const f=make();
+ const saved=await f.request('payment',{status:'paid_driver',method:'cash',version:0,quick:true,language:'es'});
+ assert.equal(saved.status,200);assert.equal((await saved.json()).receipt,'accepted');
+ assert.equal(f.sql.prepare('SELECT payment_status FROM reservations').get().payment_status,'paid');
+ assert.equal(f.sql.prepare('SELECT next_status FROM crm_payment_audit').get().next_status,'paid_driver');
+ const downloaded=await f.request('customer-pdf',{version:1});assert.equal(downloaded.status,200);
+ assert.match(Buffer.from((await downloaded.json()).pdf,'base64').toString('latin1'),/PAYMENT RECORDED/);
+ assert.equal((await f.request('payment',{status:'paid',method:'cash',version:1,quick:false,language:'es'})).status,200);
+ assert.equal(sends,1);
+});

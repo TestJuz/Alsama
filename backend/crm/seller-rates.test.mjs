@@ -8,6 +8,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 function fixture(){
  const db=new DatabaseSync(':memory:');
  db.exec(`CREATE TABLE reservations(reference TEXT PRIMARY KEY,created_at TEXT,receptionist_name TEXT,payment_status TEXT,status TEXT,national_discount_requested INT,items_json TEXT,crm_seller_id INT,reception_assisted INT,deleted_at TEXT);`);
+ db.exec('CREATE TABLE crm_payment_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,reference TEXT NOT NULL,actor TEXT NOT NULL,previous_method TEXT NOT NULL,next_method TEXT NOT NULL,previous_status TEXT NOT NULL,next_status TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);');
  db.exec(read('./management-migration.sql'));
  db.exec("ALTER TABLE crm_users ADD COLUMN removed_at TEXT;");
  db.exec(read('./seller-rate-history-migration.sql'));

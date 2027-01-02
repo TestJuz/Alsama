@@ -8,6 +8,7 @@ const origin='https://alsama-crm.alsama-digital-id.workers.dev';
 function fixture(){
  const sqlite=new DatabaseSync(':memory:');
  sqlite.exec(`CREATE TABLE reservations(reference TEXT PRIMARY KEY,full_name TEXT,email TEXT,phone TEXT,created_at TEXT,status TEXT,notification_status TEXT,payment_method TEXT,payment_status TEXT,payment_version INTEGER,items_json TEXT);CREATE TABLE crm_reservation_mail(reference TEXT,created_at TEXT,status TEXT,kind TEXT,link_hash TEXT);`);
+ sqlite.exec('CREATE TABLE crm_payment_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,reference TEXT NOT NULL,actor TEXT NOT NULL,previous_method TEXT NOT NULL,next_method TEXT NOT NULL,previous_status TEXT NOT NULL,next_status TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);');
  const add=sqlite.prepare("INSERT INTO reservations VALUES(?,?,'a@example.invalid','5550123',?,'confirmed','accepted','card',?,0,?)");
  add.run('R1','Ana','2026-11-15T07:00:00Z','paid',JSON.stringify([{category:'tours',date:'2026-12-02'},{category:'tours',date:'2026-12-11'}]));
  add.run('R2','Beto','2026-12-02T07:00:00Z','paid',JSON.stringify([{category:'tours',date:'2026-12-10'}]));

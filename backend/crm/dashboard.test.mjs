@@ -12,6 +12,7 @@ function setup(){
  db.exec(`CREATE TABLE reservations(reference TEXT PRIMARY KEY,full_name TEXT,status TEXT,payment_status TEXT,deleted_at TEXT,crm_seller_id INT,items_json TEXT);
  CREATE TABLE crm_users(email TEXT,role TEXT,seller_id INT,active INT,removed_at TEXT);
  INSERT INTO crm_users VALUES('a@example.invalid','sales',1,1,NULL),('b@example.invalid','sales',NULL,1,NULL);`);
+ db.exec('CREATE TABLE crm_payment_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,reference TEXT NOT NULL,actor TEXT NOT NULL,previous_method TEXT NOT NULL,next_method TEXT NOT NULL,previous_status TEXT NOT NULL,next_status TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);');
  const i=db.prepare("INSERT INTO reservations VALUES(?, 'Demo', ?,?,?,?,?)");
  const tour=(date,time)=>({category:'tour',service:'Kayak',date,time});
  const reservation=(id,owner,status,pay,items,deleted=null)=>i.run(id,status,pay,deleted,owner,Array.isArray(items)?JSON.stringify(items):items);

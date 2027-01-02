@@ -55,6 +55,7 @@ test('supplier mail and PDF include selected supplier notes only, customer email
  let r=await f.request('supplier-pdf',input);assert.equal(r.status,200);const pdf=Buffer.from((await r.json()).pdf,'base64').toString('latin1');assert.match(pdf,/PROVEEDOR A/);assert.doesNotMatch(pdf,/CLIENTE PRIVADO|PROVEEDOR B|Safari/);
  r=await f.request('send-supplier-reservation',input);assert.equal(r.status,200);assert.match(messages[0].html,/PROVEEDOR A/);assert.match(messages[0].text,/PROVEEDOR A/);assert.doesNotMatch(messages[0].text,/CLIENTE PRIVADO|PROVEEDOR B|Safari|70\.00/);assert.deepEqual(messages[0].cc,['info@alsamatourscr.com']);
  r=await f.request('send-reservation',{version:0,language:'en',paid:true,link:'',confirm:true});assert.equal(r.status,200);assert.match(messages[1].text,/CLIENTE PRIVADO/);assert.match(messages[1].text,/CLIENTE DOS/);assert.doesNotMatch(messages[1].html,/PROVEEDOR A|PROVEEDOR B/);
+ const attachment=messages[1].attachments[0];assert.equal(attachment.filename,'Reserva-'+reference+'.pdf');const customerPdf=Buffer.from(attachment.content,'base64').toString('latin1');assert.match(customerPdf,/CLIENTE PRIVADO/);assert.match(customerPdf,/CLIENTE DOS/);assert.match(customerPdf,/120\.00/);assert.match(customerPdf,/Cancellations/);assert.doesNotMatch(customerPdf,/PROVEEDOR A|PROVEEDOR B/);
 });
 test('pending customer reservation can be sent without a payment link, then with one',async(t)=>{
  const f=setup(),messages=[];f.sql.exec("UPDATE reservations SET status='pending',payment_status='pending_payment',payment_method='cash'");
@@ -97,4 +98,14 @@ test('admin edits prices on existing paid reservation without changing payment s
  assert.equal((await f.request('reservation-prices',input)).status,409);
  const messages=[];t.mock.method(globalThis,'fetch',async(url,opts)=>{messages.push(JSON.parse(opts.body));return Response.json({id:'mock'})});
  const sent=await f.request('send-reservation',{version:1,language:'es',paid:true,link:'',confirm:true});assert.equal(sent.status,200);assert.match(messages[0].text,/Importe final \(USD, cargos incluidos\):/);assert.match(messages[0].text,/234,56/);
+});
+
+test('customer PDF download is authorized, versioned, uses stored prices and never sends mail',async(t)=>{
+ const f=setup();let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;throw Error('unexpected mail')});
+ assert.equal((await f.request('customer-pdf',{version:0},seller)).status,403);
+ assert.equal((await f.request('customer-pdf',{version:1})).status,409);
+ const r=await f.request('customer-pdf',{version:0});assert.equal(r.status,200);
+ const pdf=Buffer.from((await r.json()).pdf,'base64').toString('latin1');assert.match(pdf,/^%PDF-1.4/);assert.match(pdf,/120\.00/);assert.match(pdf,/CLIENTE PRIVADO/);assert.doesNotMatch(pdf,/PROVEEDOR A|PROVEEDOR B/);
+ assert.equal(calls,0);assert.equal(f.sql.prepare('SELECT payment_version FROM reservations').get().payment_version,0);
+ f.sql.exec("UPDATE reservations SET status='cancelled'");assert.equal((await f.request('customer-pdf',{version:0})).status,409);
 });
